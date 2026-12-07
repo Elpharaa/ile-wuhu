@@ -3,7 +3,7 @@
 //  n'est pas encore rempli, pour voir le site tout de suite).
 // =====================================================================
 import { CONFIG } from './config.js';
-import { resolveBracket } from './bracket.js?v=20261123b';
+import { resolveBracket } from './bracket.js?v=20261207c';
 
 export const DEMO = !CONFIG.SUPABASE_URL || CONFIG.SUPABASE_URL.includes('TON-PROJET');
 
@@ -220,6 +220,7 @@ async function supabaseApi() {
     equipColor: async id => ok(await sb.rpc('wuhu_equip_color', { p_color: id })),
     // ----- Objets (cadres, bannières, titres, victoires) et coffres -----
     listItems: async () => ok(await sb.from('wuhu_items').select('*').order('position')),
+    listMiis: async () => ok(await sb.from('wuhu_profiles').select('id, mii').not('mii', 'is', null)),
     listOwnedItems: async uid => (ok(await sb.from('wuhu_owned_items').select('item_id').eq('user_id', uid))).map(r => r.item_id),
     listChests: async () => ok(await sb.from('wuhu_chests').select('*').order('position')),
     buyItem: async id => ok(await sb.rpc('wuhu_buy_item', { p_item: id })),
@@ -603,6 +604,7 @@ function demoApi() {
     },
     async equipColor(id) { me.name_color = id; },
     async listItems() { return clone(items); },
+    async listMiis() { return [{ id: 'u0', mii: '004d545b5f575a65474c474b7f7f838c95a6aeb5bbc2c9d0dfe2e9ead5dca8dee1e8f1ecf6eceff004070c0d160d0b' }]; },
     async listOwnedItems(uid) { return ownedItems.filter(o => o[0] === uid).map(o => o[1]); },
     async listChests() { return clone(chests); },
     async buyItem(id) {

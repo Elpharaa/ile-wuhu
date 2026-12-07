@@ -1878,3 +1878,27 @@ footer a.foot-discord:hover { transform: translateY(-2px); box-shadow: 0 10px 24
 .idea-foot select { padding: 4px 8px; font-size: .8rem; margin-left: auto; }
 .btn.danger-t { color: #d33; }
 @media (max-width: 560px) { .idea { gap: 10px; padding: 12px; } .idea-vote { min-width: 46px; } .idea-foot select { margin-left: 0; } }
+
+/* ---------- Avatars Mii : tête sur fond clair, un peu zoomée pour remplir le rond ---------- */
+img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); object-fit: cover; object-position: 50% 30%; }
+
+/* ---------- Page Jeux ---------- */
+.games-grid { display: grid; gap: 0; }
+.bt-home.duel-home { background: linear-gradient(120deg, #ff7a2f, #c2306b); }
+.bt-home.duel-home .bt-home-go { color: #c2306b; }
+.bt-home.quiz-home { background: linear-gradient(120deg, #3b6ff0, #7a2fd1); }
+.bt-home.quiz-home .bt-home-go { color: #3b6ff0; }
+.bt-home.idea-home .bt-home-go { color: #ff5a3d; }
+
+/* ---------- Mii animé de l'accueil ---------- */
+.hero-mii { position: relative; display: block; width: 170px; height: 170px; margin: -6px auto -18px; padding: 0; border: 0; background: none; cursor: pointer;
+  opacity: 0; transform: translateY(10px); transition: opacity .5s, transform .5s; -webkit-tap-highlight-color: transparent; }
+.hero-mii.ready { opacity: 1; transform: none; }
+.hero-mii .hm-img { position: absolute; inset: 0; background-repeat: no-repeat; background-size: 800% 100%; animation: hmBob 2.4s ease-in-out infinite; z-index: 1; }
+.hero-mii .hm-shadow { position: absolute; left: 50%; bottom: 8%; width: 46%; height: 9%; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.22); filter: blur(3px); }
+.hero-mii.hop .hm-img { animation: hmHop .5s cubic-bezier(.3,1.6,.5,1) 2, hmBob 2.4s ease-in-out 1s infinite; }
+.hero-mii:focus-visible { outline: 3px solid var(--sea); outline-offset: 4px; border-radius: 20px; }
+@keyframes hmBob { 50% { transform: translateY(-3px); } }
+@keyframes hmHop { 40% { transform: translateY(-16%); } }
+@media (max-width: 640px) { .hero-mii { width: 140px; height: 140px; } }
+@media (prefers-reduced-motion: reduce) { .hero-mii .hm-img { animation: none !important; } }

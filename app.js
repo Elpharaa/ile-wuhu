@@ -1,12 +1,12 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261123b';
+import { api, DEMO } from './api.js?v=20261207c';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261123b';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207c';
 
 const app = document.getElementById('app');
-const state = { me: null, roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
+const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
 let unsubscribe = null;
 
 // ---------- Petits outils ----------
@@ -14,9 +14,16 @@ const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': 
 const $ = (sel, root = document) => root.querySelector(sel);
 const DEFAULT_AVATAR = 'https://cdn.discordapp.com/embed/avatars/0.png';
 const defAvatar = () => state.icons.avatar || DEFAULT_AVATAR;
+// Mii : si le membre a un Mii enregistré, on affiche sa tête (rendu Mii Studio), sinon sa photo Discord
+const miiUrl = code => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=face&width=270&instanceCount=1&bgColor=FFFFFF00`;
+const oneImg = (p, cls) => {
+  const disc = p?.avatar_url || defAvatar(), mii = p?.id && state.miis.get(p.id);
+  return mii ? `<img class="${cls} is-mii" src="${esc(miiUrl(mii))}" data-fb="${esc(disc)}" alt="" loading="lazy" onerror="this.onerror=null;this.classList.remove('is-mii');this.src=this.dataset.fb">`
+    : `<img class="${cls}" src="${esc(disc)}" alt="" loading="lazy">`;
+};
 const avatarImg = (p, cls = 'av') => p?.is_team
-  ? `<span class="duo ${esc(cls.replace(/\bav\b/, ''))}">${p.members.map(m => `<img class="${cls}" src="${esc(m?.avatar_url || defAvatar())}" alt="" loading="lazy">`).join('')}</span>`
-  : `<img class="${cls}" src="${esc(p?.avatar_url || defAvatar())}" alt="" loading="lazy">`;
+  ? `<span class="duo ${esc(cls.replace(/\bav\b/, ''))}">${p.members.map(m => oneImg(m, cls)).join('')}</span>`
+  : oneImg(p, cls);
 // Avatar, avec le cadre acheté en boutique s'il y en a un
 const avatar = (p, cls = 'av') => {
   if (p?.is_team) return avatarImg(p, cls);
@@ -56,6 +63,7 @@ const ICON_SLOTS = [
   ['avatar', 'Avatar par défaut', null],
   ['nav_accueil', 'Menu : Accueil', '🏠'],
   ['nav_tournois', 'Menu : Tournois', '🏆'],
+  ['nav_jeux', 'Menu : Jeux', '🎮'],
   ['nav_classement', 'Menu : Classement', '📊'],
   ['nav_membres', 'Menu : Membres', '👥'],
   ['nav_boutique', 'Menu : Boutique', '🛍️'],
@@ -88,7 +96,8 @@ function uname(p) {
 }
 const bal = uid => state.balances.get(uid) || { rubis: 0, points: 0 };
 async function loadColors() {
-  const [list, items] = await Promise.all([safe(() => api.listColors()), safe(() => api.listItems?.())]);
+  const [list, items, miis] = await Promise.all([safe(() => api.listColors()), safe(() => api.listItems?.()), safe(() => api.listMiis?.())]);
+  state.miis = new Map((miis || []).map(m => [m.id, m.mii]));
   state.colors = new Map((list || []).map(c => [c.id, c]));
   state.items = new Map((items || []).map(c => [c.id, c]));
 }
@@ -289,6 +298,7 @@ function tintFromBackground(url) {
 //  Barre du haut (compte) + barre d'onglets en bas
 // =====================================================================
 const TABS = [['#/', 'Accueil', 'nav_accueil'], ['#/tournois', 'Tournois', 'nav_tournois', ['#/tournoi', '#/competition']],
+  ['#/jeux', 'Jeux', 'nav_jeux', ['#/quiz', '#/blindtest', '#/defis']],
   ['#/classement', 'Classement', 'nav_classement', ['#/pantheon']], ['#/membres', 'Membres', 'nav_membres', ['#/profil']], ['#/boutique', 'Boutique', 'nav_boutique']];
 let lastTab = null;
 const closeMeMenu = () => { $('#me-menu')?.setAttribute('hidden', ''); $('#me-btn')?.setAttribute('aria-expanded', 'false'); };
@@ -368,6 +378,7 @@ async function route() {
     case 'soiree': return pageParty(parts[1]);
     case 'ecran': return pageScene(parts[1]);
     case 'idees': return pageIdeas();
+    case 'jeux': return pageGames();
     case 'parametres': return state.me.is_admin ? pageSettings(parts[1] || 'fond') : pageHome();
     default: return pageHome();
   }
@@ -449,17 +460,16 @@ async function pageHome() {
   const people = todo.length ? new Map(((await safe(() => api.listMembers())) || []).map(p => [p.id, p])) : new Map();
   app.innerHTML = `
     <section class="hero small-hero">
+      ${heroMii(me.id)}
       <h1>Salut ${uname(me)} !</h1>
       <div class="hero-money">${rubis(bal(me.id).rubis)} ${pts(bal(me.id).points)}</div>
     </section>
     ${partyBanner(liveComps)}
     <div id="daily-slot"></div>
-    <div id="quiz-slot"></div>
     <a class="card yt-card" href="${PLAYLIST_URL}" target="_blank" rel="noopener">
       <span class="yt-ic"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0033"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg></span>
       <span class="yt-txt"><b>🎵 La playlist de l'île</b><small>Notre playlist collaborative YouTube : écoute-la et ajoute tes sons préférés !</small></span>
       <span class="yt-go">Écouter →</span></a>
-    <a class="card bt-home" href="#/blindtest"><span class="bt-home-ic">🎧</span><span><b>Blind test</b><small>La musique du jour et des parties en multijoueur avec tes amis !</small></span><span class="bt-home-go">Jouer →</span></a>
     <a class="card bt-home idea-home" href="#/idees"><span class="bt-home-ic">💡</span><span><b>Boîte à idées</b><small>Propose un jeu, un tournoi ou une soirée, et vote pour les idées des autres !</small></span><span class="bt-home-go">Proposer →</span></a>
     ${todo.length ? `<section><h2>${todo.length > 1 ? 'Tes prochains matchs' : 'Ton prochain match'}</h2>
       <div class="grid">${todo.map(x => vsCard(x, me, oppOf(x, people))).join('')}</div></section>` : ''}
@@ -473,7 +483,59 @@ async function pageHome() {
       <div class="grid">${open.map(tournamentCard).join('') || '<p class="empty">Aucun tournoi ouvert pour le moment.</p>'}</div>
     </section>` : ''}`;
   drawDaily();
-  drawQuiz();
+  startHeroMii();
+}
+
+// =====================================================================
+//  Mii animé de l'accueil : 8 vues (rendu Mii Studio) qu'on enchaîne
+// =====================================================================
+const miiSheet = (code, expr) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=270&instanceCount=8&instanceRotationMode=model&bgColor=FFFFFF00${expr ? '&expression=' + expr : ''}`;
+function heroMii(uid) {
+  const code = state.miis.get(uid); if (!code) return '';
+  return `<button type="button" class="hero-mii" id="hero-mii" title="Fais-moi tourner !" aria-label="Mon Mii (clique pour le faire tourner)"
+    data-a="${esc(miiSheet(code))}" data-b="${esc(miiSheet(code, 'smile'))}"><span class="hm-shadow"></span><span class="hm-img"></span></button>`;
+}
+function startHeroMii() {
+  const btn = $('#hero-mii'); if (!btn) return;
+  const img = $('.hm-img', btn), sheets = [btn.dataset.a, btn.dataset.b];
+  // on précharge les deux planches ; si Mii Studio ne répond pas, on retire le Mii
+  let loaded = 0;
+  sheets.forEach(u => { const i = new Image(); i.onload = () => { if (++loaded === 2) btn.classList.add('ready'); }; i.onerror = () => btn.remove(); i.src = u; });
+  let frame = 0, smile = false, queue = [];
+  const draw = () => { img.style.backgroundImage = `url("${sheets[smile ? 1 : 0]}")`; img.style.backgroundPosition = `${(frame * 100) / 7}% 0`; };
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  draw();
+  // petites animations au repos : regarder à gauche/droite, sourire
+  const idle = [() => { queue = [1, 1, 1, 0, 7, 7, 7, 0]; }, () => { smile = true; draw(); setTimeout(() => { smile = false; draw(); }, 1800); }, () => { queue = [7, 7, 0, 1, 1, 0]; }];
+  let tick = 0;
+  const timer = setInterval(() => {
+    if (!btn.isConnected) { clearInterval(timer); return; }
+    if (document.hidden || reduce) return;
+    if (queue.length) { frame = queue.shift(); draw(); return; }
+    if (++tick % 30 === 0) idle[Math.floor(Math.random() * idle.length)]();
+  }, 110);
+  btn.addEventListener('click', () => {
+    if (queue.length > 4) return;
+    smile = true; btn.classList.remove('hop'); void btn.offsetWidth; btn.classList.add('hop');
+    queue = [1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0];
+    setTimeout(() => { smile = false; draw(); }, 2600);
+    draw();
+  });
+}
+
+// =====================================================================
+//  Page « Jeux » : quiz du jour, blind test, défis (sortis de l'accueil)
+// =====================================================================
+async function pageGames() {
+  app.innerHTML = `
+    <div class="page-head"><h1>🎮 Jeux</h1><p class="muted">Joue chaque jour pour gagner des rubis et grimper au classement !</p></div>
+    <div id="games-quiz"></div>
+    <div class="games-grid">
+      <a class="card bt-home" href="#/blindtest"><span class="bt-home-ic">🎧</span><span><b>Blind test</b><small>La musique du jour et des parties en multijoueur avec tes amis !</small></span><span class="bt-home-go">Jouer →</span></a>
+      <a class="card bt-home duel-home" href="#/defis"><span class="bt-home-ic">⚔️</span><span><b>Défis</b><small>Défie n'importe quel membre, en ligne ou en vrai, sur le jeu de ton choix.</small></span><span class="bt-home-go">Défier →</span></a>
+      <a class="card bt-home quiz-home" href="#/quiz"><span class="bt-home-ic">🧠</span><span><b>Classement du quiz</b><small>Qui a le plus de bonnes réponses ce mois-ci ?</small></span><span class="bt-home-go">Voir →</span></a>
+    </div>`;
+  await drawQuiz('#games-quiz');
 }
 
 
