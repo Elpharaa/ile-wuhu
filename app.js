@@ -1,9 +1,9 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207f';
+import { api, DEMO } from './api.js?v=20261207g';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207f';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207g';
 
 const app = document.getElementById('app');
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
@@ -495,16 +495,18 @@ const miiSheet = (code, expr) => `https://studio.mii.nintendo.com/miis/image.png
 function heroMii(uid) {
   const code = state.miis.get(uid); if (!code) return '';
   return `<button type="button" class="hero-mii" id="hero-mii" title="Fais-moi tourner !" aria-label="Mon Mii (clique pour le faire tourner)"
-    data-a="${esc(miiSheet(code))}" data-b="${esc(miiSheet(code, 'smile'))}"><span class="hm-shadow"></span><span class="hm-img"></span></button>`;
+    data-a="${esc(miiSheet(code))}" data-b="${esc(miiSheet(code, 'smile'))}"><span class="hm-shadow"></span><span class="hm-img hm-a"></span><span class="hm-img hm-b"></span></button>`;
 }
 function startHeroMii() {
   const btn = $('#hero-mii'); if (!btn) return;
-  const img = $('.hm-img', btn), sheets = [btn.dataset.a, btn.dataset.b];
+  // deux calques superposés (normal / sourire) toujours chargés : changer d'expression = changer de calque, sans clignotement
+  const layers = [$('.hm-a', btn), $('.hm-b', btn)], sheets = [btn.dataset.a, btn.dataset.b];
+  layers.forEach((l, i) => { l.style.backgroundImage = `url("${sheets[i]}")`; });
   // on précharge les deux planches ; si Mii Studio ne répond pas, on retire le Mii
   let loaded = 0;
   sheets.forEach(u => { const i = new Image(); i.onload = () => { if (++loaded === 2) btn.classList.add('ready'); }; i.onerror = () => btn.remove(); i.src = u; });
   let frame = 0, smile = false, queue = [];
-  const draw = () => { img.style.backgroundImage = `url("${sheets[smile ? 1 : 0]}")`; img.style.backgroundPosition = `${(frame * 100) / 7}% 0`; };
+  const draw = () => { layers.forEach(l => { l.style.backgroundPosition = `${(frame * 100) / 7}% 0`; }); btn.classList.toggle('smiling', smile); };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   draw();
   // petites animations au repos : regarder à gauche/droite, sourire

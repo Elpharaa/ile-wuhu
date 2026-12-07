@@ -1900,6 +1900,8 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
   animation: hmBob 2.6s ease-in-out infinite; z-index: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.18)); }
 .hero-mii .hm-shadow { position: absolute; left: 50%; bottom: 1.5%; width: 34%; height: 6%; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.25); filter: blur(4px); }
 .hero-mii.hop .hm-img { animation: hmHop .5s cubic-bezier(.3,1.6,.5,1) 2, hmBob 2.6s ease-in-out 1s infinite; }
+.hero-mii .hm-b { opacity: 0; }
+.hero-mii.smiling .hm-a { opacity: 0; } .hero-mii.smiling .hm-b { opacity: 1; }
 .hero-mii:focus-visible .hm-img { filter: drop-shadow(0 0 10px #fff) drop-shadow(0 0 4px var(--sea)); }
 @keyframes hmBob { 50% { transform: translateY(-1.2%); } }
 @keyframes hmHop { 40% { transform: translateY(-8%); } }
