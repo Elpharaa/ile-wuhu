@@ -1,9 +1,9 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207j';
+import { api, DEMO } from './api.js?v=20261207k';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207j';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207k';
 
 const app = document.getElementById('app');
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
@@ -466,10 +466,6 @@ async function pageHome() {
     </section>
     ${partyBanner(liveComps)}
     <div id="daily-slot"></div>
-    <a class="card yt-card" href="${PLAYLIST_URL}" target="_blank" rel="noopener">
-      <span class="yt-ic"><svg viewBox="0 0 28 20" aria-hidden="true"><rect width="28" height="20" rx="5" fill="#ff0033"/><path d="M11 5.5v9l8-4.5z" fill="#fff"/></svg></span>
-      <span class="yt-txt"><b>🎵 La playlist de l'île</b><small>Notre playlist collaborative YouTube : écoute-la et ajoute tes sons préférés !</small></span>
-      <span class="yt-go">Écouter →</span></a>
     <a class="card bt-home idea-home" href="#/idees"><span class="bt-home-ic">💡</span><span><b>Boîte à idées</b><small>Propose un jeu, un tournoi ou une soirée, et vote pour les idées des autres !</small></span><span class="bt-home-go">Proposer →</span></a>
     ${todo.length ? `<section><h2>${todo.length > 1 ? 'Tes prochains matchs' : 'Ton prochain match'}</h2>
       <div class="grid">${todo.map(x => vsCard(x, me, oppOf(x, people))).join('')}</div></section>` : ''}
