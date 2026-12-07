@@ -1,9 +1,9 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207c';
+import { api, DEMO } from './api.js?v=20261207d';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207c';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207d';
 
 const app = document.getElementById('app');
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
@@ -489,7 +489,7 @@ async function pageHome() {
 // =====================================================================
 //  Mii animé de l'accueil : 8 vues (rendu Mii Studio) qu'on enchaîne
 // =====================================================================
-const miiSheet = (code, expr) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=270&instanceCount=8&instanceRotationMode=model&bgColor=FFFFFF00${expr ? '&expression=' + expr : ''}`;
+const miiSheet = (code, expr) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=512&instanceCount=8&instanceRotationMode=model&bgColor=FFFFFF00${expr ? '&expression=' + expr : ''}`;
 function heroMii(uid) {
   const code = state.miis.get(uid); if (!code) return '';
   return `<button type="button" class="hero-mii" id="hero-mii" title="Fais-moi tourner !" aria-label="Mon Mii (clique pour le faire tourner)"
