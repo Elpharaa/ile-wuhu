@@ -1,9 +1,9 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207i';
+import { api, DEMO } from './api.js?v=20261207j';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207i';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207j';
 
 const app = document.getElementById('app');
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
@@ -326,7 +326,6 @@ function renderNav() {
            <a href="#/pantheon" class="${sub('#/pantheon')}">🏛️ Panthéon</a>
            <a href="#/quiz" class="${sub('#/quiz')}">🧠 Quiz du jour</a>
            <a href="#/blindtest" class="${sub('#/blindtest')}">🎵 Blind test</a>
-           <a href="#/place-mii" class="${sub('#/place-mii')}">🏞️ Place Mii</a>
            <a href="#/idees" class="${sub('#/idees')}">💡 Boîte à idées</a>
            <a href="#/defis" class="${sub('#/defis')}">⚔️ Mes défis${state.duelCount ? `<span class="notif in">${state.duelCount}</span>` : ''}</a>
            <a href="#/succes" class="${sub('#/succes')}">🏅 Mes succès${state.achCount ? `<span class="notif in">${state.achCount}</span>` : ''}</a>
@@ -380,7 +379,6 @@ async function route() {
     case 'ecran': return pageScene(parts[1]);
     case 'idees': return pageIdeas();
     case 'jeux': return pageGames();
-    case 'place-mii': return pagePlaza();
     case 'parametres': return state.me.is_admin ? pageSettings(parts[1] || 'fond') : pageHome();
     default: return pageHome();
   }
@@ -1697,7 +1695,7 @@ async function pageMembers() {
   const list = await safe(() => api.listMembers()) || [];
   app.innerHTML = `
     <div class="page-head"><h1>Membres de l'île</h1><input class="search" id="q" placeholder="Rechercher…"></div>
-    <a class="card bt-home plaza-home" href="#/place-mii"><span class="bt-home-ic">🏞️</span><span><b>Place Mii</b><small>Les Mii de l'île se promènent ici. Importe le tien pour les rejoindre !</small></span><span class="bt-home-go">Y aller →</span></a>
+
     <p class="small">Seuls les membres qui se sont déjà connectés au site apparaissent ici.</p>
     <div class="grid members" id="mlist"></div>`;
   const draw = q => {
@@ -1809,7 +1807,7 @@ async function pageProfile(id) {
         <h3>Rôles sur le serveur</h3>
         <div class="roles">${rolesOf(p).map(rolePill).join('') || '<span class="muted">Aucun rôle</span>'}</div>
         ${p.id === state.me.id ? '<button class="btn ghost sm refresh" id="refresh-roles">↻ Actualiser mes rôles</button>' : ''}
-        ${p.id !== state.me.id && p.in_guild && !p.is_guest ? '<button class="btn primary duel-btn" id="duel-btn">⚔️ Défier</button>' : p.id === state.me.id ? '<a class="btn ghost sm" href="#/defis">⚔️ Mes défis</a> <button class="btn ghost sm" id="mii-btn">🧑 ' + (state.miis.has(p.id) ? 'Changer mon Mii' : 'Importer mon Mii') + '</button>' : ''}
+        ${p.id !== state.me.id && state.me.is_admin && !p.is_guest ? `<button class="btn ghost sm" id="mii-btn" data-u="${esc(p.id)}">🧑 Mii</button> ` : ''}${p.id !== state.me.id && p.in_guild && !p.is_guest ? '<button class="btn primary duel-btn" id="duel-btn">⚔️ Défier</button>' : p.id === state.me.id ? '<a class="btn ghost sm" href="#/defis">⚔️ Mes défis</a> <button class="btn ghost sm" id="mii-btn">🧑 ' + (state.miis.has(p.id) ? 'Changer mon Mii' : 'Importer mon Mii') + '</button>' : ''}
         <div class="stats">
           <div><strong>${tours.length}</strong><span>tournoi${tours.length > 1 ? 's' : ''} joué${tours.length > 1 ? 's' : ''}</span></div>
           <div><strong>${wins.length}</strong><span>victoire${wins.length > 1 ? 's' : ''} ${I.trophee}</span></div>
@@ -1881,7 +1879,7 @@ async function pageProfile(id) {
   $('#give')?.addEventListener('click', () => giveDialog(p));
   $('#refresh-roles')?.addEventListener('click', () => api.signIn());
   $('#duel-btn')?.addEventListener('click', () => duelDialog(p));
-  $('#mii-btn')?.addEventListener('click', () => miiImportDialog());
+  $('#mii-btn')?.addEventListener('click', e => miiImportDialog(e.currentTarget.dataset.u));
 }
 
 
@@ -4289,73 +4287,4 @@ async function miiImportDialog(forUser) {
     if (!confirm('Retirer ce Mii ? La photo Discord reviendra.')) return;
     await api.setMii(null, target() === me.id ? null : target()); state.miis.delete(target()); closeModal(); toast('Mii retiré'); route();
   }));
-}
-
-// =====================================================================
-//  Place Mii : les Mii de l'île se promènent (vues 0 = face, 2 = droite, 4 = dos, 6 = gauche)
-// =====================================================================
-let plazaTimer = null;
-async function pagePlaza() {
-  app.innerHTML = `<div class="loading">Chargement…</div>`;
-  const [members, miis] = await Promise.all([safe(() => api.listMembers()), safe(() => api.listMiis())]);
-  state.miis = new Map((miis || []).map(m => [m.id, m.mii]));
-  const people = (members || []).filter(m => state.miis.has(m.id));
-  const meHas = state.miis.has(state.me.id);
-  app.innerHTML = `
-    <div class="page-head"><h1>🏞️ Place Mii</h1><p class="muted">${people.length} Mii se promène${people.length > 1 ? 'nt' : ''} sur la place. Clique sur un Mii pour lui dire bonjour !</p></div>
-    <div class="plaza-bar"><button class="btn primary" id="pz-import">🧑 ${meHas ? 'Changer mon Mii' : 'Importer mon Mii'}</button>${state.me.is_admin ? '<button class="btn ghost" id="pz-admin">➕ Ajouter le Mii d\'un membre</button>' : ''}</div>
-    <div class="plaza" id="plaza"><div class="pz-sky"></div><div class="pz-ground"><div class="pz-circle"></div></div>
-      ${people.length ? '' : '<p class="pz-empty">Personne ici pour l\'instant… Importe ton Mii pour être le premier !</p>'}</div>`;
-  $('#pz-import').addEventListener('click', () => miiImportDialog());
-  $('#pz-admin')?.addEventListener('click', () => miiImportDialog('__pick'));
-  const plaza = $('#plaza');
-  const sheet = code => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=270&instanceCount=8&instanceRotationMode=model&bgColor=FFFFFF00`;
-  const walkers = people.map((p, i) => {
-    const el = document.createElement('button');
-    el.className = 'pz-mii'; el.type = 'button'; el.title = p.username;
-    el.innerHTML = `<span class="pz-shadow"></span><span class="pz-img" style="background-image:url('${esc(sheet(state.miis.get(p.id)))}')"></span><span class="pz-name">${esc(p.username)}</span>`;
-    plaza.appendChild(el);
-    const w = { p, el, img: el.querySelector('.pz-img'), x: 10 + Math.random() * 80, y: 15 + Math.random() * 75, tx: 0, ty: 0, frame: 0, wait: 20 + Math.random() * 40, talk: 0 };
-    w.tx = w.x; w.ty = w.y;
-    el.addEventListener('click', () => {
-      w.wait = 45; w.frame = 0; w.tx = w.x; w.ty = w.y; w.talk = 45;
-      el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
-      plaza.querySelectorAll('.pz-mii.sel').forEach(x => x !== el && x.classList.remove('sel'));
-      el.classList.toggle('sel');
-      if (!el.querySelector('.pz-go')) el.insertAdjacentHTML('beforeend', `<a class="pz-go" href="#/profil/${esc(p.id)}">Voir le profil →</a>`);
-    });
-    return w;
-  });
-  const place = w => {
-    const k = .55 + w.y / 100 * .6; // perspective : plus grand au premier plan
-    w.el.style.left = w.x + '%'; w.el.style.top = (44 + w.y * .5) + '%';
-    w.el.style.setProperty('--k', k.toFixed(3)); w.el.style.zIndex = Math.round(w.y * 10);
-    // recadrage ×1,61 sur le corps (comme sur l'accueil) : position calculée pour la vue n°frame
-    w.img.style.backgroundPosition = `${(((w.frame * 1.61 + .305) / 11.88) * 100).toFixed(3)}% 79.3%`;
-  };
-  walkers.forEach(place);
-  clearInterval(plazaTimer);
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  plazaTimer = setInterval(() => {
-    if (!plaza.isConnected) { clearInterval(plazaTimer); plazaTimer = null; return; }
-    if (document.hidden || reduce) return;
-    for (const w of walkers) {
-      if (w.talk > 0 && --w.talk === 0) w.el.classList.remove('sel');
-      const dx = w.tx - w.x, dy = w.ty - w.y, dist = Math.hypot(dx, dy);
-      if (dist < .6) {
-        w.el.classList.remove('walk');
-        if (w.wait-- > 0) { if (w.wait === 8) w.frame = Math.random() < .5 ? 1 : 7; if (w.wait === 2) w.frame = 0; place(w); continue; }
-        // nouvelle destination : parfois vers un autre Mii pour « discuter »
-        const buddy = walkers.length > 1 && Math.random() < .35 ? walkers[Math.floor(Math.random() * walkers.length)] : null;
-        if (buddy && buddy !== w) { w.tx = Math.min(92, Math.max(6, buddy.x + (Math.random() < .5 ? -9 : 9))); w.ty = buddy.y; }
-        else { w.tx = 6 + Math.random() * 86; w.ty = 5 + Math.random() * 90; }
-        w.wait = 25 + Math.random() * 60;
-        continue;
-      }
-      const sp = .35;
-      w.x += dx / dist * Math.min(sp, dist); w.y += dy / dist * Math.min(sp * .8, dist);
-      w.frame = (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8; // 0 face, 2 droite, 4 dos, 6 gauche
-      w.el.classList.add('walk'); place(w);
-    }
-  }, 60);
 }
