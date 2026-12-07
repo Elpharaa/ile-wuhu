@@ -1893,7 +1893,7 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
 /* ---------- Mii animé de l'accueil (grand, façon Wii Play) ---------- */
 /* L'image Mii Studio laisse beaucoup de vide autour du Mii : on recadre (zoom ×1,61 centré sur le corps) */
 .hero-mii { position: relative; display: block; width: 330px; height: 330px; max-width: 80vw; max-height: 80vw; margin: -10px auto -6px; padding: 0; border: 0;
-  background: none; cursor: pointer; overflow: hidden; outline: none;
+  background: none; cursor: pointer; overflow: visible; outline: none;
   opacity: 0; transform: translateY(14px) scale(.96); transition: opacity .6s, transform .6s cubic-bezier(.3,1.4,.5,1); -webkit-tap-highlight-color: transparent; }
 .hero-mii.ready { opacity: 1; transform: none; }
 .hero-mii .hm-img { position: absolute; width: 161%; height: 161%; top: -48.4%; left: -30.5%; background-repeat: no-repeat; background-size: 1600% 100%;
@@ -1934,7 +1934,7 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
 .home-stage .hero-mii { position: relative; z-index: 20; }
 .hs-crowd { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; pointer-events: none; }
 .cm { --size: calc(330px * var(--k)); position: absolute; left: calc(50% + var(--x) * 1%); bottom: calc(var(--y) + 8px); width: var(--size); height: var(--size);
-  transform: translateX(-50%) translateY(12px); opacity: 0; transition: opacity .6s, transform .6s cubic-bezier(.3,1.4,.5,1); pointer-events: auto; overflow: hidden; filter: saturate(.92); }
+  transform: translateX(-50%) translateY(12px); opacity: 0; transition: opacity .6s, transform .6s cubic-bezier(.3,1.4,.5,1); pointer-events: auto; overflow: visible; filter: saturate(.92); }
 .cm.ready { opacity: 1; transform: translateX(-50%); }
 .cm::after { content: ''; position: absolute; left: 50%; bottom: 1.5%; width: 34%; height: 6%; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.2); filter: blur(3px); z-index: -1; }
 .cm-in { position: absolute; inset: 0; transform-origin: 50% 97%; animation: hmBob 3s ease-in-out infinite; animation-delay: calc(var(--x) * -.07s); }
@@ -1959,3 +1959,6 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
   .cm:nth-child(n+5) { display: none; }
 }
 @media (prefers-reduced-motion: reduce) { .cm-in { animation: none !important; } }
+
+/* les calques d'image débordent de la boîte (recadrage) : ils ne doivent pas capter les clics */
+.hero-mii .hm-img, .cm-l, .cm-in { pointer-events: none; }
