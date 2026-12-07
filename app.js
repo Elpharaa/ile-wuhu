@@ -1,9 +1,9 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207h';
+import { api, DEMO } from './api.js?v=20261207i';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207h';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207i';
 
 const app = document.getElementById('app');
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
@@ -462,7 +462,7 @@ async function pageHome() {
   const people = todo.length ? new Map(((await safe(() => api.listMembers())) || []).map(p => [p.id, p])) : new Map();
   app.innerHTML = `
     <section class="hero small-hero">
-      ${heroMii(me.id)}
+      <div class="home-stage" id="home-stage"><div class="hs-crowd" id="hs-crowd"></div>${heroMii(me.id)}</div>
       <h1>Salut ${uname(me)} !</h1>
       <div class="hero-money">${rubis(bal(me.id).rubis)} ${pts(bal(me.id).points)}</div>
     </section>
@@ -486,22 +486,33 @@ async function pageHome() {
     </section>` : ''}`;
   drawDaily();
   startHeroMii();
+  startCrowd();
 }
 
 // =====================================================================
 //  Mii animé de l'accueil : 8 vues (rendu Mii Studio) qu'on enchaîne
 // =====================================================================
+// une seule vue de face, avec une expression (blink, smile_open_mouth, wink_right, surprise_open_mouth…)
+const miiPose = (code, expr, w = 270) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=${w}&instanceCount=1&bgColor=FFFFFF00&expression=${expr}`;
 const miiSheet = (code, expr) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=512&instanceCount=16&instanceRotationMode=model&bgColor=FFFFFF00${expr ? '&expression=' + expr : ''}`;
 function heroMii(uid) {
   const code = state.miis.get(uid); if (!code) return '';
   return `<button type="button" class="hero-mii" id="hero-mii" title="Fais-moi tourner !" aria-label="Mon Mii (clique pour le faire tourner)"
-    data-a="${esc(miiSheet(code))}" data-b="${esc(miiSheet(code, 'smile'))}"><span class="hm-shadow"></span><span class="hm-img hm-a"></span><span class="hm-img hm-b"></span></button>`;
+    data-a="${esc(miiSheet(code))}" data-b="${esc(miiSheet(code, 'smile'))}" data-c="${esc(miiPose(code, 'blink', 512))}"><span class="hm-shadow"></span><span class="hm-img hm-a"></span><span class="hm-img hm-b"></span><span class="hm-img hm-c"></span></button>`;
 }
 function startHeroMii() {
   const btn = $('#hero-mii'); if (!btn) return;
   // deux calques superposés (normal / sourire) toujours chargés : changer d'expression = changer de calque, sans clignotement
   const layers = [$('.hm-a', btn), $('.hm-b', btn)], sheets = [btn.dataset.a, btn.dataset.b];
   layers.forEach((l, i) => { l.style.backgroundImage = `url("${sheets[i]}")`; });
+  $('.hm-c', btn).style.backgroundImage = `url("${btn.dataset.c}")`;
+  // clignement des yeux de temps en temps (seulement de face et sans sourire)
+  const blink = () => {
+    if (!btn.isConnected) return;
+    if (!document.hidden && frame === 0 && !smile && !queue.length) { btn.classList.add('blinking'); setTimeout(() => btn.classList.remove('blinking'), 160); }
+    setTimeout(blink, 2500 + Math.random() * 3500);
+  };
+  setTimeout(blink, 2000);
   // on précharge les deux planches ; si Mii Studio ne répond pas, on retire le Mii
   let loaded = 0;
   sheets.forEach(u => { const i = new Image(); i.onload = () => { if (++loaded === 2) btn.classList.add('ready'); }; i.onerror = () => btn.remove(); i.src = u; });
@@ -528,6 +539,60 @@ function startHeroMii() {
     setTimeout(() => { smile = false; draw(); }, 2400);
     draw();
   });
+}
+
+// =====================================================================
+//  Les autres Mii derrière le mien, sur l'accueil : ils clignent, sourient, s'étirent, sautent…
+// =====================================================================
+const CROWD_EXPR = ['normal', 'smile_open_mouth', 'blink', 'wink_right', 'surprise_open_mouth'];
+async function startCrowd() {
+  const box = $('#hs-crowd'); if (!box) return;
+  const extras = (await safe(() => api.listExtraMiis?.())) || [];
+  if (!box.isConnected) return;
+  let list = [...state.miis].filter(([id]) => id !== state.me.id).map(([id, mii]) => ({ id, mii, member: true }))
+    .concat(extras.map(x => ({ id: x.id, mii: x.mii, name: x.name })));
+  list = list.sort(() => Math.random() - .5).slice(0, innerWidth < 640 ? 6 : 10);
+  if (!list.length) return;
+  $('#home-stage').classList.add('with-crowd');
+  // emplacements derrière mon Mii : x (en % de largeur depuis le centre), échelle, hauteur
+  const slots = [[-17, .62, 6], [17, .62, 6], [-33, .56, 14], [33, .56, 14], [-48, .5, 4], [48, .5, 4], [-8, .46, 30], [8, .46, 30], [-25, .44, 36], [25, .44, 36]];
+  const crowd = list.map((m, i) => {
+    const [x, k, y] = slots[i];
+    const el = document.createElement(m.member ? 'a' : 'span');
+    if (m.member) el.href = '#/profil/' + m.id;
+    el.className = 'cm'; el.style.cssText = `--x:${x};--k:${k};--y:${y}px;z-index:${10 - Math.round(y / 4)}`;
+    el.innerHTML = '<span class="cm-in">' + CROWD_EXPR.map(e => `<span class="cm-l" data-e="${e}" style="background-image:url('${esc(miiPose(m.mii, e))}')"></span>`).join('') + '</span>';
+    box.appendChild(el);
+    const img = new Image(); img.onload = () => setTimeout(() => el.classList.add('ready'), i * 120); img.src = miiPose(m.mii, 'normal');
+    return { el, busy: 0 };
+  });
+  const setE = (c, e) => { c.el.dataset.e = e; };
+  const act = (c, cls, expr, ms) => {
+    c.busy = 1; if (expr) setE(c, expr);
+    c.el.classList.add(cls);
+    setTimeout(() => { c.el.classList.remove(cls); setE(c, 'normal'); c.busy = 0; }, ms);
+  };
+  const actions = [
+    c => act(c, 'a-stretch', 'surprise_open_mouth', 2200), // s'étirer en baillant
+    c => act(c, 'a-jump', 'smile_open_mouth', 1100),
+    c => act(c, 'a-cheer', 'smile_open_mouth', 1600),
+    c => act(c, 'a-sway', 'smile_open_mouth', 2400),
+    c => act(c, 'a-tilt', 'wink_right', 1300),
+    c => act(c, 'a-look', null, 1800),
+  ];
+  crowd.forEach(c => setE(c, 'normal'));
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const loop = () => {
+    if (!box.isConnected) return;
+    if (!document.hidden && !reduce) {
+      const free = crowd.filter(c => !c.busy);
+      // clignements fréquents, une action de temps en temps
+      free.forEach(c => { if (Math.random() < .18) { setE(c, 'blink'); setTimeout(() => !c.busy && setE(c, 'normal'), 150); } });
+      if (free.length && Math.random() < .55) actions[Math.floor(Math.random() * actions.length)](free[Math.floor(Math.random() * free.length)]);
+    }
+    setTimeout(loop, 900 + Math.random() * 900);
+  };
+  setTimeout(loop, 1200);
 }
 
 // =====================================================================

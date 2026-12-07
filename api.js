@@ -3,7 +3,7 @@
 //  n'est pas encore rempli, pour voir le site tout de suite).
 // =====================================================================
 import { CONFIG } from './config.js';
-import { resolveBracket } from './bracket.js?v=20261207h';
+import { resolveBracket } from './bracket.js?v=20261207i';
 
 export const DEMO = !CONFIG.SUPABASE_URL || CONFIG.SUPABASE_URL.includes('TON-PROJET');
 
@@ -222,6 +222,9 @@ async function supabaseApi() {
     listItems: async () => ok(await sb.from('wuhu_items').select('*').order('position')),
     listMiis: async () => ok(await sb.from('wuhu_profiles').select('id, mii').not('mii', 'is', null)),
     setMii: async (code, user) => ok(await sb.rpc('wuhu_set_mii', { p_mii: code, p_user: user || null })),
+    listExtraMiis: async () => ok(await sb.from('wuhu_extra_miis').select('*').order('created_at')),
+    addExtraMii: async (name, mii) => ok(await sb.from('wuhu_extra_miis').insert({ name, mii })),
+    deleteExtraMii: async id => ok(await sb.from('wuhu_extra_miis').delete().eq('id', id)),
     listOwnedItems: async uid => (ok(await sb.from('wuhu_owned_items').select('item_id').eq('user_id', uid))).map(r => r.item_id),
     listChests: async () => ok(await sb.from('wuhu_chests').select('*').order('position')),
     buyItem: async id => ok(await sb.rpc('wuhu_buy_item', { p_item: id })),
@@ -308,6 +311,7 @@ function demoApi() {
   const SLOT = { frame: 'item_frame', banner: 'item_banner', title: 'item_title', victory: 'item_victory' };
   let ledger = [];
   let gallery = [];
+  let extraMiis = [{ id: 'x1', name: 'loolah', mii: '000f16161c18222d414a4d555a636e6f74858c939aa1b0b7aeb4bab7bac205777a818aa5adc5cddfd9e4ebe8f3fafa' }];
   const demoMiis = { u0: '004d545b5f575a65474c474b7f7f838c95a6aeb5bbc2c9d0dfe2e9ead5dca8dee1e8f1ecf6eceff004070c0d160d0b', u2: '000f16161c18222d414a4d555a636e6f74858c939aa1b0b7aeb4bab7bac205777a818aa5adc5cddfd9e4ebe8f3fafa' };
   let ideas = [
     { id: 'id1', user_id: 'u2', title: 'Tournoi Mario Kart 8 en équipes de 2', game: 'Mario Kart 8 Deluxe', description: 'Deux par équipe, les points des deux joueurs s\'additionnent. 4 courses par manche.', category: 'tournoi', status: 'planned', admin_note: 'Prévu pour janvier !', created_at: new Date(Date.now() - 864e5 * 3).toISOString(), voters: ['u1', 'u3', 'u4', 'u5'] },
@@ -607,6 +611,9 @@ function demoApi() {
     async equipColor(id) { me.name_color = id; },
     async listItems() { return clone(items); },
     async listMiis() { return Object.entries(demoMiis).map(([id, mii]) => ({ id, mii })); },
+    async listExtraMiis() { return clone(extraMiis); },
+    async addExtraMii(name, mii) { extraMiis.push({ id: 'x' + Date.now(), name, mii }); },
+    async deleteExtraMii(id) { extraMiis = extraMiis.filter(x => x.id !== id); },
     async setMii(code, user) { const u = user || 'u0'; if (code) demoMiis[u] = code; else delete demoMiis[u]; },
     async listOwnedItems(uid) { return ownedItems.filter(o => o[0] === uid).map(o => o[1]); },
     async listChests() { return clone(chests); },

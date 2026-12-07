@@ -1900,8 +1900,10 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
   animation: hmBob 2.6s ease-in-out infinite; z-index: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.18)); }
 .hero-mii .hm-shadow { position: absolute; left: 50%; bottom: 1.5%; width: 34%; height: 6%; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.25); filter: blur(4px); }
 .hero-mii.hop .hm-img { animation: hmHop .5s cubic-bezier(.3,1.6,.5,1) 2, hmBob 2.6s ease-in-out 1s infinite; }
-.hero-mii .hm-b { opacity: 0; }
+.hero-mii .hm-b, .hero-mii .hm-c { opacity: 0; }
+.hero-mii .hm-c { background-size: 100% 100%; }
 .hero-mii.smiling .hm-a { opacity: 0; } .hero-mii.smiling .hm-b { opacity: 1; }
+.hero-mii.blinking:not(.smiling) .hm-a { opacity: 0; } .hero-mii.blinking:not(.smiling) .hm-c { opacity: 1; }
 .hero-mii:focus-visible .hm-img { filter: drop-shadow(0 0 10px #fff) drop-shadow(0 0 4px var(--sea)); }
 @keyframes hmBob { 50% { transform: translateY(-1.2%); } }
 @keyframes hmHop { 40% { transform: translateY(-8%); } }
@@ -1954,3 +1956,34 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
 @media (prefers-reduced-motion: reduce) { .pz-mii .pz-img, .pz-sky::before, .pz-sky::after { animation: none !important; } }
 
 #mi-del[hidden] { display: none !important; }
+
+/* ---------- Scène d'accueil façon Wii Play : mon Mii au centre, les autres derrière ---------- */
+.home-stage { position: relative; display: flex; justify-content: center; align-items: flex-end; margin: 0 auto; max-width: 1100px; }
+.home-stage .hero-mii { position: relative; z-index: 20; }
+.hs-crowd { position: absolute; left: 0; right: 0; bottom: 0; height: 100%; pointer-events: none; }
+.cm { --size: calc(330px * var(--k)); position: absolute; left: calc(50% + var(--x) * 1%); bottom: calc(var(--y) + 8px); width: var(--size); height: var(--size);
+  transform: translateX(-50%) translateY(12px); opacity: 0; transition: opacity .6s, transform .6s cubic-bezier(.3,1.4,.5,1); pointer-events: auto; overflow: hidden; filter: saturate(.92); }
+.cm.ready { opacity: 1; transform: translateX(-50%); }
+.cm::after { content: ''; position: absolute; left: 50%; bottom: 1.5%; width: 34%; height: 6%; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.2); filter: blur(3px); z-index: -1; }
+.cm-in { position: absolute; inset: 0; transform-origin: 50% 97%; animation: hmBob 3s ease-in-out infinite; animation-delay: calc(var(--x) * -.07s); }
+.cm-l { position: absolute; width: 161%; height: 161%; top: -48.4%; left: -30.5%; background-size: 100% 100%; background-repeat: no-repeat; opacity: 0; }
+.cm[data-e="normal"] .cm-l[data-e="normal"], .cm[data-e="blink"] .cm-l[data-e="blink"], .cm[data-e="smile_open_mouth"] .cm-l[data-e="smile_open_mouth"],
+.cm[data-e="wink_right"] .cm-l[data-e="wink_right"], .cm[data-e="surprise_open_mouth"] .cm-l[data-e="surprise_open_mouth"] { opacity: 1; }
+.cm.a-stretch .cm-in { animation: cmStretch 2.2s ease-in-out; }
+.cm.a-jump .cm-in { animation: cmJump .55s cubic-bezier(.3,1.5,.5,1) 2; }
+.cm.a-cheer .cm-in { animation: cmCheer .4s ease-in-out 4; }
+.cm.a-sway .cm-in { animation: cmSway .8s ease-in-out 3; }
+.cm.a-tilt .cm-in { animation: cmTilt 1.3s ease-in-out; }
+.cm.a-look .cm-in { animation: cmLook 1.8s ease-in-out; }
+@keyframes cmStretch { 0% { transform: none; } 25%, 60% { transform: scale(.94, 1.12); } 75% { transform: scale(1.06, .92); } 90% { transform: scale(.98, 1.02); } 100% { transform: none; } }
+@keyframes cmJump { 0%, 100% { transform: none; } 15% { transform: scale(1.08, .9); } 50% { transform: translateY(-22%) scale(.96, 1.05); } 85% { transform: scale(1.06, .94); } }
+@keyframes cmCheer { 0%, 100% { transform: none; } 50% { transform: translateY(-6%) rotate(-4deg); } }
+@keyframes cmSway { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-7deg); } 75% { transform: rotate(7deg); } }
+@keyframes cmTilt { 0%, 100% { transform: none; } 30%, 70% { transform: rotate(9deg) translateX(3%); } }
+@keyframes cmLook { 0%, 100% { transform: none; } 20%, 45% { transform: scaleX(.93) skewY(-2deg); } 55%, 80% { transform: scaleX(.93) skewY(2deg); } }
+.cm:hover .cm-in { filter: drop-shadow(0 0 8px #fff); }
+@media (max-width: 640px) {
+  .cm { --size: calc(250px * var(--k)); }
+  .cm:nth-child(n+5) { display: none; }
+}
+@media (prefers-reduced-motion: reduce) { .cm-in { animation: none !important; } }
