@@ -1,9 +1,9 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207g';
+import { api, DEMO } from './api.js?v=20261207h';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207g';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207h';
 
 const app = document.getElementById('app');
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
@@ -491,7 +491,7 @@ async function pageHome() {
 // =====================================================================
 //  Mii animé de l'accueil : 8 vues (rendu Mii Studio) qu'on enchaîne
 // =====================================================================
-const miiSheet = (code, expr) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=512&instanceCount=8&instanceRotationMode=model&bgColor=FFFFFF00${expr ? '&expression=' + expr : ''}`;
+const miiSheet = (code, expr) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=512&instanceCount=16&instanceRotationMode=model&bgColor=FFFFFF00${expr ? '&expression=' + expr : ''}`;
 function heroMii(uid) {
   const code = state.miis.get(uid); if (!code) return '';
   return `<button type="button" class="hero-mii" id="hero-mii" title="Fais-moi tourner !" aria-label="Mon Mii (clique pour le faire tourner)"
@@ -506,23 +506,26 @@ function startHeroMii() {
   let loaded = 0;
   sheets.forEach(u => { const i = new Image(); i.onload = () => { if (++loaded === 2) btn.classList.add('ready'); }; i.onerror = () => btn.remove(); i.src = u; });
   let frame = 0, smile = false, queue = [];
-  const draw = () => { layers.forEach(l => { l.style.backgroundPosition = `${(frame * 100) / 7}% 0`; }); btn.classList.toggle('smiling', smile); };
+  const draw = () => { layers.forEach(l => { l.style.backgroundPosition = `${(frame * 100) / 15}% 0`; }); btn.classList.toggle('smiling', smile); };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   draw();
   // petites animations au repos : regarder à gauche/droite, sourire
-  const idle = [() => { queue = [1, 1, 1, 0, 7, 7, 7, 0]; }, () => { smile = true; draw(); setTimeout(() => { smile = false; draw(); }, 1800); }, () => { queue = [7, 7, 0, 1, 1, 0]; }];
+  // 16 vues par tour (22,5° chacune) : 1-2 = tourné vers la droite, 15-14 = vers la gauche
+  const idle = [() => { queue = [1, 1, 2, 2, 2, 2, 2, 2, 1, 1, 0, 0, 15, 15, 14, 14, 14, 14, 14, 14, 15, 15, 0]; }, () => { smile = true; draw(); setTimeout(() => { smile = false; draw(); }, 1800); },
+    () => { queue = [15, 15, 14, 14, 14, 14, 15, 15, 0, 0, 1, 1, 2, 2, 2, 2, 1, 1, 0]; }];
   let tick = 0;
   const timer = setInterval(() => {
     if (!btn.isConnected) { clearInterval(timer); return; }
     if (document.hidden || reduce) return;
     if (queue.length) { frame = queue.shift(); draw(); return; }
-    if (++tick % 30 === 0) idle[Math.floor(Math.random() * idle.length)]();
-  }, 110);
+    if (++tick % 70 === 0) idle[Math.floor(Math.random() * idle.length)]();
+  }, 50);
   btn.addEventListener('click', () => {
-    if (queue.length > 4) return;
+    if (queue.length > 8) return;
     smile = true; btn.classList.remove('hop'); void btn.offsetWidth; btn.classList.add('hop');
-    queue = [1, 2, 3, 4, 5, 6, 7, 0, 1, 2, 3, 4, 5, 6, 7, 0, 0, 0, 0];
-    setTimeout(() => { smile = false; draw(); }, 2600);
+    const turn = [...Array(16).keys()].slice(1).concat(0); // 1 → 15 puis 0
+    queue = [...turn, ...turn, 0, 0, 0, 0, 0, 0];
+    setTimeout(() => { smile = false; draw(); }, 2400);
     draw();
   });
 }

@@ -1896,7 +1896,7 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
   background: none; cursor: pointer; overflow: hidden; outline: none;
   opacity: 0; transform: translateY(14px) scale(.96); transition: opacity .6s, transform .6s cubic-bezier(.3,1.4,.5,1); -webkit-tap-highlight-color: transparent; }
 .hero-mii.ready { opacity: 1; transform: none; }
-.hero-mii .hm-img { position: absolute; width: 161%; height: 161%; top: -48.4%; left: -30.5%; background-repeat: no-repeat; background-size: 800% 100%;
+.hero-mii .hm-img { position: absolute; width: 161%; height: 161%; top: -48.4%; left: -30.5%; background-repeat: no-repeat; background-size: 1600% 100%;
   animation: hmBob 2.6s ease-in-out infinite; z-index: 1; filter: drop-shadow(0 6px 10px rgba(0,0,0,.18)); }
 .hero-mii .hm-shadow { position: absolute; left: 50%; bottom: 1.5%; width: 34%; height: 6%; transform: translateX(-50%); border-radius: 50%; background: rgba(0,0,0,.25); filter: blur(4px); }
 .hero-mii.hop .hm-img { animation: hmHop .5s cubic-bezier(.3,1.6,.5,1) 2, hmBob 2.6s ease-in-out 1s infinite; }
