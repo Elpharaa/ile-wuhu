@@ -1,9 +1,9 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207d';
+import { api, DEMO } from './api.js?v=20261207f';
 import { CONFIG } from './config.js';
-import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207d';
+import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207f';
 
 const app = document.getElementById('app');
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
@@ -326,6 +326,7 @@ function renderNav() {
            <a href="#/pantheon" class="${sub('#/pantheon')}">🏛️ Panthéon</a>
            <a href="#/quiz" class="${sub('#/quiz')}">🧠 Quiz du jour</a>
            <a href="#/blindtest" class="${sub('#/blindtest')}">🎵 Blind test</a>
+           <a href="#/place-mii" class="${sub('#/place-mii')}">🏞️ Place Mii</a>
            <a href="#/idees" class="${sub('#/idees')}">💡 Boîte à idées</a>
            <a href="#/defis" class="${sub('#/defis')}">⚔️ Mes défis${state.duelCount ? `<span class="notif in">${state.duelCount}</span>` : ''}</a>
            <a href="#/succes" class="${sub('#/succes')}">🏅 Mes succès${state.achCount ? `<span class="notif in">${state.achCount}</span>` : ''}</a>
@@ -379,6 +380,7 @@ async function route() {
     case 'ecran': return pageScene(parts[1]);
     case 'idees': return pageIdeas();
     case 'jeux': return pageGames();
+    case 'place-mii': return pagePlaza();
     case 'parametres': return state.me.is_admin ? pageSettings(parts[1] || 'fond') : pageHome();
     default: return pageHome();
   }
@@ -1625,6 +1627,7 @@ async function pageMembers() {
   const list = await safe(() => api.listMembers()) || [];
   app.innerHTML = `
     <div class="page-head"><h1>Membres de l'île</h1><input class="search" id="q" placeholder="Rechercher…"></div>
+    <a class="card bt-home plaza-home" href="#/place-mii"><span class="bt-home-ic">🏞️</span><span><b>Place Mii</b><small>Les Mii de l'île se promènent ici. Importe le tien pour les rejoindre !</small></span><span class="bt-home-go">Y aller →</span></a>
     <p class="small">Seuls les membres qui se sont déjà connectés au site apparaissent ici.</p>
     <div class="grid members" id="mlist"></div>`;
   const draw = q => {
@@ -1736,7 +1739,7 @@ async function pageProfile(id) {
         <h3>Rôles sur le serveur</h3>
         <div class="roles">${rolesOf(p).map(rolePill).join('') || '<span class="muted">Aucun rôle</span>'}</div>
         ${p.id === state.me.id ? '<button class="btn ghost sm refresh" id="refresh-roles">↻ Actualiser mes rôles</button>' : ''}
-        ${p.id !== state.me.id && p.in_guild && !p.is_guest ? '<button class="btn primary duel-btn" id="duel-btn">⚔️ Défier</button>' : p.id === state.me.id ? '<a class="btn ghost sm" href="#/defis">⚔️ Mes défis</a>' : ''}
+        ${p.id !== state.me.id && p.in_guild && !p.is_guest ? '<button class="btn primary duel-btn" id="duel-btn">⚔️ Défier</button>' : p.id === state.me.id ? '<a class="btn ghost sm" href="#/defis">⚔️ Mes défis</a> <button class="btn ghost sm" id="mii-btn">🧑 ' + (state.miis.has(p.id) ? 'Changer mon Mii' : 'Importer mon Mii') + '</button>' : ''}
         <div class="stats">
           <div><strong>${tours.length}</strong><span>tournoi${tours.length > 1 ? 's' : ''} joué${tours.length > 1 ? 's' : ''}</span></div>
           <div><strong>${wins.length}</strong><span>victoire${wins.length > 1 ? 's' : ''} ${I.trophee}</span></div>
@@ -1808,6 +1811,7 @@ async function pageProfile(id) {
   $('#give')?.addEventListener('click', () => giveDialog(p));
   $('#refresh-roles')?.addEventListener('click', () => api.signIn());
   $('#duel-btn')?.addEventListener('click', () => duelDialog(p));
+  $('#mii-btn')?.addEventListener('click', () => miiImportDialog());
 }
 
 
@@ -4109,4 +4113,179 @@ async function pageIdeas() {
   box.addEventListener('change', e => { const sel = e.target.closest('select[data-a=status]'); if (!sel) return; safe(async () => {
     await api.updateIdea(sel.closest('.idea').dataset.id, { status: sel.value }); toast('Statut mis à jour'); await reload();
   }); });
+}
+
+// =====================================================================
+//  Mii : lecture des fichiers (Switch .charinfo, Wii .mii / RFL_DB.dat, code Mii Studio)
+//  → code « Mii Studio » (46 octets encodés) affiché via studio.mii.nintendo.com
+// =====================================================================
+const MII_KEYS = ['facial_hair_color', 'beard_goatee', 'body_weight', 'eye_stretch', 'eye_color', 'eye_rotation', 'eye_size', 'eye_type', 'eye_horizontal', 'eye_vertical',
+  'eyebrow_stretch', 'eyebrow_color', 'eyebrow_rotation', 'eyebrow_size', 'eyebrow_type', 'eyebrow_horizontal', 'eyebrow_vertical', 'face_color', 'face_makeup', 'face_type',
+  'face_wrinkles', 'favorite_color', 'gender', 'glasses_color', 'glasses_size', 'glasses_type', 'glasses_vertical', 'hair_color', 'hair_flip', 'hair_type', 'body_height',
+  'mole_size', 'mole_enable', 'mole_horizontal', 'mole_vertical', 'mouth_stretch', 'mouth_color', 'mouth_size', 'mouth_type', 'mouth_vertical', 'beard_size',
+  'beard_mustache', 'beard_vertical', 'nose_size', 'nose_type', 'nose_vertical'];
+const miiEncode = vals => { let n = 256, out = '00'; for (const v of vals) { const e = (7 + ((v & 255) ^ n)) % 256; n = e; out += e.toString(16).padStart(2, '0'); } return out; };
+const hexBytes = h => Uint8Array.from(h.match(/../g).map(x => parseInt(x, 16)));
+// Switch : CharInfo (88 octets)
+function miiFromCharInfo(d) {
+  const name = new TextDecoder('utf-16le').decode(d.slice(16, 38)).replace(/\0.*$/s, '');
+  const f = ['font_region', 'favorite_color', 'gender', 'body_height', 'body_weight', 'special_type', 'region_move', 'face_type', 'face_color', 'face_wrinkles', 'face_makeup',
+    'hair_type', 'hair_color', 'hair_flip', 'eye_type', 'eye_color', 'eye_size', 'eye_stretch', 'eye_rotation', 'eye_horizontal', 'eye_vertical', 'eyebrow_type', 'eyebrow_color',
+    'eyebrow_size', 'eyebrow_stretch', 'eyebrow_rotation', 'eyebrow_horizontal', 'eyebrow_vertical', 'nose_type', 'nose_size', 'nose_vertical', 'mouth_type', 'mouth_color',
+    'mouth_size', 'mouth_stretch', 'mouth_vertical', 'facial_hair_color', 'facial_hair_beard', 'facial_hair_mustache', 'facial_hair_size', 'facial_hair_vertical', 'glasses_type',
+    'glasses_color', 'glasses_size', 'glasses_vertical', 'mole_enable', 'mole_size', 'mole_horizontal', 'mole_vertical'];
+  const o = {}; f.forEach((k, i) => (o[k] = d[38 + i]));
+  const m = { ...o, beard_goatee: o.facial_hair_beard, beard_size: o.facial_hair_size, beard_mustache: o.facial_hair_mustache, beard_vertical: o.facial_hair_vertical };
+  return { name, code: miiEncode(MII_KEYS.map(k => m[k])) };
+}
+// Wii : 74 octets (bits « big endian »)
+function miiFromWii(d) {
+  if (d.every(x => !x)) return null;
+  let p = 0; const bits = n => { let v = 0; for (let i = 0; i < n; i++, p++) v = (v << 1) | ((d[p >> 3] >> (7 - (p & 7))) & 1); return v; };
+  const o = {}; bits(1); o.gender = bits(1); bits(9); o.favorite_color = bits(4); bits(1);
+  const name = new TextDecoder('utf-16be').decode(d.slice(2, 22)).replace(/\0.*$/s, ''); p = 22 * 8;
+  o.body_height = bits(8); o.body_weight = bits(8); p += 64;
+  const spec = 'face_type 3 face_color 3 facial_feature 4 _ 3 _ 1 _ 1 _ 1 hair_type 7 hair_color 3 hair_flip 1 _ 5 eyebrow_type 5 _ 1 eyebrow_rotation 4 _ 6 eyebrow_color 3 eyebrow_size 4 eyebrow_vertical 5 eyebrow_horizontal 4 eye_type 6 _ 2 eye_rotation 3 eye_vertical 5 eye_color 3 _ 1 eye_size 3 eye_horizontal 4 _ 5 nose_type 4 nose_size 4 nose_vertical 5 _ 3 mouth_type 5 mouth_color 2 mouth_size 4 mouth_vertical 5 glasses_type 4 glasses_color 3 _ 1 glasses_size 3 glasses_vertical 5 facial_hair_mustache 2 facial_hair_beard 2 facial_hair_color 3 facial_hair_size 4 facial_hair_vertical 5 mole_enable 1 mole_size 4 mole_vertical 5 mole_horizontal 5'.split(' ');
+  for (let i = 0; i < spec.length; i += 2) o[spec[i]] = bits(+spec[i + 1]);
+  if (!o.face_type && !o.hair_type && !o.eye_type && !name) return null;
+  const makeup = { 1: 1, 2: 6, 3: 9, 9: 10 }, wrinkles = { 4: 5, 5: 2, 6: 3, 7: 7, 8: 8, 10: 9, 11: 11 };
+  const m = { ...o, facial_hair_color: o.facial_hair_color || 8, beard_goatee: o.facial_hair_beard, eye_stretch: 3, eye_color: o.eye_color + 8, eyebrow_stretch: 3,
+    eyebrow_color: o.eyebrow_color || 8, face_makeup: makeup[o.facial_feature] || 0, face_wrinkles: wrinkles[o.facial_feature] || 0,
+    glasses_color: o.glasses_color === 0 ? 8 : o.glasses_color < 6 ? o.glasses_color + 13 : 0, hair_color: o.hair_color || 8, mouth_stretch: 3,
+    mouth_color: o.mouth_color < 4 ? o.mouth_color + 19 : 0, beard_size: o.facial_hair_size, beard_mustache: o.facial_hair_mustache, beard_vertical: o.facial_hair_vertical };
+  return { name, code: miiEncode(MII_KEYS.map(k => m[k])) };
+}
+// Renvoie la liste des Mii trouvés dans un fichier (plusieurs pour RFL_DB.dat)
+function miisFromFile(buf) {
+  const d = new Uint8Array(buf);
+  if (d.length >= 4 && String.fromCharCode(...d.slice(0, 4)) === 'RNOD') {
+    const out = []; for (let i = 0; i < 100 && 4 + (i + 1) * 74 <= d.length; i++) { const m = miiFromWii(d.slice(4 + i * 74, 4 + (i + 1) * 74)); if (m) out.push(m); } return out;
+  }
+  if (d.length === 88) return [miiFromCharInfo(d)];
+  if (d.length >= 74 && d.length <= 76) { const m = miiFromWii(d.slice(0, 74)); return m ? [m] : []; }
+  throw new Error('Format de fichier non reconnu. Envoie un fichier .charinfo (Switch), .mii (Wii) ou RFL_DB.dat.');
+}
+// Code collé : code Mii Studio brut (46 octets = 92 caractères) ou déjà encodé (94), ou CharInfo en hexadécimal (176)
+function miiFromText(t) {
+  const h = (t || '').toLowerCase().replace(/[^0-9a-f]/g, '');
+  if (h.length === 94 && h.startsWith('00')) return [{ name: '', code: h }];
+  if (h.length === 92) return [{ name: '', code: miiEncode([...hexBytes(h)]) }];
+  if (h.length === 176) return [miiFromCharInfo(hexBytes(h))];
+  if (h.length === 148) { const m = miiFromWii(hexBytes(h)); return m ? [m] : []; }
+  throw new Error('Code non reconnu : colle les « Données Mii Studio » ou les « Données CharInfo/Switch ».');
+}
+const miiFace = (code, w = 270) => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=face&width=${w}&instanceCount=1&bgColor=FFFFFF00`;
+
+async function miiImportDialog(forUser) {
+  const me = state.me, admin = me.is_admin;
+  const members = admin ? ((await safe(() => api.listMembers())) || []).filter(m => !m.is_guest) : [];
+  const box = openModal(`<h2>🧑 Importer un Mii</h2>
+    <p class="small muted">Ton vrai Mii devient ta photo sur tout le site et sur la Place Mii.</p>
+    ${admin ? `<label class="mi-for">Pour qui ? <select id="mi-user">${[me, ...members.filter(m => m.id !== me.id)].map(m => `<option value="${esc(m.id)}" ${m.id === (forUser && forUser !== '__pick' ? forUser : me.id) ? 'selected' : ''}>${esc(m.username)}${m.id === me.id ? ' (moi)' : ''}${state.miis.has(m.id) ? ' · a déjà un Mii' : ''}</option>`).join('')}</select></label>` : ''}
+    <div class="mi-drop" id="mi-drop"><input type="file" id="mi-file" accept=".charinfo,.mii,.miigx,.dat,.bin"><b>📂 Choisir un fichier Mii</b><small>.charinfo (Switch) · .mii ou RFL_DB.dat (Wii)</small></div>
+    <details class="mi-paste"><summary>…ou coller un code</summary>
+      <textarea id="mi-text" rows="3" placeholder="Colle ici les « Données Mii Studio » ou les « Données CharInfo/Switch »"></textarea>
+      <button class="btn ghost sm" id="mi-read">Lire le code</button></details>
+    <div id="mi-res"></div>
+    <details class="mi-help"><summary>Comment récupérer mon Mii ?</summary>
+      <ul><li><b>Wii (Dolphin)</b> : le fichier <code>RFL_DB.dat</code> se trouve dans le dossier de Dolphin, sous <code>Wii/shared2/menu/FaceLib</code>. Il contient tous les Mii de la console : tu choisis le tien.</li>
+      <li><b>Switch</b> : un fichier <code>.charinfo</code> exporté avec un outil de sauvegarde de Mii, ou le code « Données Mii Studio » de l'outil.</li></ul></details>
+    <div class="modal-actions"><button class="btn danger sm" id="mi-del" ${state.miis.has(forUser && forUser !== '__pick' ? forUser : me.id) ? '' : 'hidden'}>Retirer le Mii</button><button class="btn ghost" data-close>Annuler</button></div>`, 'mii-modal');
+  const res = $('#mi-res', box), target = () => $('#mi-user', box)?.value || me.id;
+  $('#mi-user', box)?.addEventListener('change', () => { $('#mi-del', box).hidden = !state.miis.has(target()); });
+  const show = list => {
+    if (!list.length) { res.innerHTML = '<p class="empty">Aucun Mii trouvé dans ce fichier.</p>'; return; }
+    res.innerHTML = `<p class="small">${list.length > 1 ? `${list.length} Mii trouvés : clique sur le bon.` : 'Voici ton Mii :'}</p>
+      <div class="mi-pick">${list.map((m, i) => `<button class="mi-card" data-i="${i}"><img src="${esc(miiFace(m.code, 96))}" alt="" loading="lazy"><span>${esc(m.name || 'Mii')}</span></button>`).join('')}</div>`;
+    res.querySelectorAll('.mi-card').forEach(b => b.addEventListener('click', () => {
+      res.querySelectorAll('.mi-card').forEach(x => x.classList.toggle('on', x === b));
+      const m = list[+b.dataset.i];
+      let ok = $('#mi-ok', box); if (!ok) { res.insertAdjacentHTML('beforeend', '<button class="btn primary" id="mi-ok">✅ C\'est mon Mii !</button>'); ok = $('#mi-ok', box); }
+      ok.onclick = () => safe(async () => {
+        ok.disabled = true;
+        await api.setMii(m.code, target() === me.id ? null : target());
+        state.miis.set(target(), m.code); closeModal(); toast('Mii enregistré ! 🎉'); route();
+      });
+    }));
+    if (list.length === 1) res.querySelector('.mi-card').click();
+  };
+  $('#mi-file', box).addEventListener('change', e => safe(async () => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 2e6) throw new Error('Fichier trop gros pour être un Mii');
+    show(miisFromFile(await f.arrayBuffer()));
+  }));
+  $('#mi-read', box).addEventListener('click', () => safe(async () => show(miiFromText($('#mi-text', box).value))));
+  $('#mi-del', box)?.addEventListener('click', () => safe(async () => {
+    if (!confirm('Retirer ce Mii ? La photo Discord reviendra.')) return;
+    await api.setMii(null, target() === me.id ? null : target()); state.miis.delete(target()); closeModal(); toast('Mii retiré'); route();
+  }));
+}
+
+// =====================================================================
+//  Place Mii : les Mii de l'île se promènent (vues 0 = face, 2 = droite, 4 = dos, 6 = gauche)
+// =====================================================================
+let plazaTimer = null;
+async function pagePlaza() {
+  app.innerHTML = `<div class="loading">Chargement…</div>`;
+  const [members, miis] = await Promise.all([safe(() => api.listMembers()), safe(() => api.listMiis())]);
+  state.miis = new Map((miis || []).map(m => [m.id, m.mii]));
+  const people = (members || []).filter(m => state.miis.has(m.id));
+  const meHas = state.miis.has(state.me.id);
+  app.innerHTML = `
+    <div class="page-head"><h1>🏞️ Place Mii</h1><p class="muted">${people.length} Mii se promène${people.length > 1 ? 'nt' : ''} sur la place. Clique sur un Mii pour lui dire bonjour !</p></div>
+    <div class="plaza-bar"><button class="btn primary" id="pz-import">🧑 ${meHas ? 'Changer mon Mii' : 'Importer mon Mii'}</button>${state.me.is_admin ? '<button class="btn ghost" id="pz-admin">➕ Ajouter le Mii d\'un membre</button>' : ''}</div>
+    <div class="plaza" id="plaza"><div class="pz-sky"></div><div class="pz-ground"><div class="pz-circle"></div></div>
+      ${people.length ? '' : '<p class="pz-empty">Personne ici pour l\'instant… Importe ton Mii pour être le premier !</p>'}</div>`;
+  $('#pz-import').addEventListener('click', () => miiImportDialog());
+  $('#pz-admin')?.addEventListener('click', () => miiImportDialog('__pick'));
+  const plaza = $('#plaza');
+  const sheet = code => `https://studio.mii.nintendo.com/miis/image.png?data=${code}&type=all_body&width=270&instanceCount=8&instanceRotationMode=model&bgColor=FFFFFF00`;
+  const walkers = people.map((p, i) => {
+    const el = document.createElement('button');
+    el.className = 'pz-mii'; el.type = 'button'; el.title = p.username;
+    el.innerHTML = `<span class="pz-shadow"></span><span class="pz-img" style="background-image:url('${esc(sheet(state.miis.get(p.id)))}')"></span><span class="pz-name">${esc(p.username)}</span>`;
+    plaza.appendChild(el);
+    const w = { p, el, img: el.querySelector('.pz-img'), x: 10 + Math.random() * 80, y: 15 + Math.random() * 75, tx: 0, ty: 0, frame: 0, wait: 20 + Math.random() * 40, talk: 0 };
+    w.tx = w.x; w.ty = w.y;
+    el.addEventListener('click', () => {
+      w.wait = 45; w.frame = 0; w.tx = w.x; w.ty = w.y; w.talk = 45;
+      el.classList.remove('hop'); void el.offsetWidth; el.classList.add('hop');
+      plaza.querySelectorAll('.pz-mii.sel').forEach(x => x !== el && x.classList.remove('sel'));
+      el.classList.toggle('sel');
+      if (!el.querySelector('.pz-go')) el.insertAdjacentHTML('beforeend', `<a class="pz-go" href="#/profil/${esc(p.id)}">Voir le profil →</a>`);
+    });
+    return w;
+  });
+  const place = w => {
+    const k = .55 + w.y / 100 * .6; // perspective : plus grand au premier plan
+    w.el.style.left = w.x + '%'; w.el.style.top = (44 + w.y * .5) + '%';
+    w.el.style.setProperty('--k', k.toFixed(3)); w.el.style.zIndex = Math.round(w.y * 10);
+    // recadrage ×1,61 sur le corps (comme sur l'accueil) : position calculée pour la vue n°frame
+    w.img.style.backgroundPosition = `${(((w.frame * 1.61 + .305) / 11.88) * 100).toFixed(3)}% 79.3%`;
+  };
+  walkers.forEach(place);
+  clearInterval(plazaTimer);
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  plazaTimer = setInterval(() => {
+    if (!plaza.isConnected) { clearInterval(plazaTimer); plazaTimer = null; return; }
+    if (document.hidden || reduce) return;
+    for (const w of walkers) {
+      if (w.talk > 0 && --w.talk === 0) w.el.classList.remove('sel');
+      const dx = w.tx - w.x, dy = w.ty - w.y, dist = Math.hypot(dx, dy);
+      if (dist < .6) {
+        w.el.classList.remove('walk');
+        if (w.wait-- > 0) { if (w.wait === 8) w.frame = Math.random() < .5 ? 1 : 7; if (w.wait === 2) w.frame = 0; place(w); continue; }
+        // nouvelle destination : parfois vers un autre Mii pour « discuter »
+        const buddy = walkers.length > 1 && Math.random() < .35 ? walkers[Math.floor(Math.random() * walkers.length)] : null;
+        if (buddy && buddy !== w) { w.tx = Math.min(92, Math.max(6, buddy.x + (Math.random() < .5 ? -9 : 9))); w.ty = buddy.y; }
+        else { w.tx = 6 + Math.random() * 86; w.ty = 5 + Math.random() * 90; }
+        w.wait = 25 + Math.random() * 60;
+        continue;
+      }
+      const sp = .35;
+      w.x += dx / dist * Math.min(sp, dist); w.y += dy / dist * Math.min(sp * .8, dist);
+      w.frame = (Math.round(Math.atan2(dx, dy) / (Math.PI / 4)) + 8) % 8; // 0 face, 2 droite, 4 dos, 6 gauche
+      w.el.classList.add('walk'); place(w);
+    }
+  }, 60);
 }
