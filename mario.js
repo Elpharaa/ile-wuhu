@@ -20,6 +20,12 @@ let parCle = {};
 let statut = { online: false, small_delay: 15, big_delay: 60, wait_small: 0, wait_big: 0 };
 let finAttente = { petit: 0, gros: 0 };   // heure (ms) de fin du délai, par taille
 let dernierFlux = '';
+let evenements = [];                       // segments de la roue
+let parEvt = {};
+let finRoue = 0;                           // fin du délai de la roue (ms)
+let raisonRoue = '';
+let angleRoue = 0;
+let roueEnCours = false;
 
 // ---------- petites aides ----------
 function toast(texte, type = '') {
@@ -70,6 +76,23 @@ function page() {
     </div>
 
     <section>
+      <div class="rangee"><h2>🎡 Roue des événements</h2><span class="small">1 tour toutes les <b>${statutRoue.spin_delay}</b> s par membre</span></div>
+      <div class="card roue-zone">
+        <div class="roue-cadre">
+          <div class="roue-fleche"></div>
+          <svg class="roue" id="roue" viewBox="-110 -110 220 220">${dessinRoue()}</svg>
+          <button class="roue-centre" id="roue-btn" title="Tourner la roue">TOURNE&nbsp;!</button>
+        </div>
+        <div class="roue-texte">
+          <h3>Déclenche un énorme événement !</h3>
+          <p class="muted">Tourne la roue : ce qui sort arrive direct dans le jeu de Raphaël.</p>
+          <ul class="roue-liste">${evenements.map(e => `<li><span>${visuel(e, 26)}</span>${esc(e.name)}</li>`).join('')}</ul>
+          <div class="roue-etat" id="roue-etat"></div>
+        </div>
+      </div>
+    </section>
+
+    <section>
       <div class="rangee"><h2>🐢 Petits ennemis</h2><span class="small">1 envoi toutes les <b id="d-petit">${statut.small_delay}</b> s</span></div>
       <div class="grille" id="g-petit">${petits.map(carte).join('')}</div>
     </section>
@@ -85,6 +108,7 @@ function page() {
     </section>`;
 
   app.querySelectorAll('.ennemi').forEach(b => b.addEventListener('click', () => envoyer(b)));
+  document.getElementById('roue-btn').addEventListener('click', tournerRoue);
   majStatut();
   majAttentes();
 }
@@ -99,6 +123,81 @@ function majStatut() {
   document.getElementById('d-petit').textContent = statut.small_delay;
   document.getElementById('d-gros').textContent = statut.big_delay;
   app.querySelectorAll('.ennemi').forEach(b => { b.disabled = !statut.online; });
+  majRoue();
+}
+
+// ---------- roue ----------
+let statutRoue = { spin_delay: 120, spin_global: 45, wait_mine: 0, wait_all: 0 };
+
+function dessinRoue() {
+  const n = evenements.length || 1;
+  const pas = 360 / n;
+  const point = (a, r) => [Math.sin(a * Math.PI / 180) * r, -Math.cos(a * Math.PI / 180) * r];
+  return evenements.map((e, i) => {
+    const [x1, y1] = point(i * pas, 100), [x2, y2] = point((i + 1) * pas, 100);
+    const [tx, ty] = point((i + .5) * pas, 62);
+    const grand = pas > 180 ? 1 : 0;
+    const icone = e.image_url
+      ? `<image href="${esc(e.image_url)}" x="${tx - 18}" y="${ty - 26}" width="36" height="36" transform="rotate(${(i + .5) * pas} ${tx} ${ty})"/>`
+      : `<text x="${tx}" y="${ty - 4}" font-size="30" text-anchor="middle" dominant-baseline="middle" transform="rotate(${(i + .5) * pas} ${tx} ${ty})">${esc(e.icon)}</text>`;
+    return `<path d="M0 0 L${x1} ${y1} A100 100 0 ${grand} 1 ${x2} ${y2} Z" fill="${esc(e.color)}" stroke="#fff" stroke-width="3"/>
+      ${icone}
+      <text x="${tx}" y="${ty + 22}" font-size="10.5" font-weight="800" fill="#fff" text-anchor="middle" transform="rotate(${(i + .5) * pas} ${tx} ${ty})">${esc(e.name)}</text>`;
+  }).join('') + '<circle r="100" fill="none" stroke="#fff" stroke-width="6"/>';
+}
+
+function majRoue() {
+  const btn = document.getElementById('roue-btn');
+  const etat = document.getElementById('roue-etat');
+  if (!btn) return;
+  const reste = Math.ceil((finRoue - Date.now()) / 1000);
+  btn.disabled = roueEnCours || !statut.online || reste > 0;
+  if (!statut.online) etat.textContent = '😴 Le jeu est éteint pour le moment';
+  else if (roueEnCours) etat.textContent = '🎡 La roue tourne…';
+  else if (reste > 0) etat.textContent = raisonRoue === 'global'
+    ? `⏳ Un événement vient d'avoir lieu : la roue revient dans ${reste} s`
+    : `⏳ Tu pourras retourner la roue dans ${reste} s`;
+  else etat.textContent = '✨ La roue est prête !';
+}
+
+async function chargerRoue() {
+  const { data, error } = await sb.rpc('wuhu_mario_spin_status');
+  if (error) { console.warn(error); return; }
+  statutRoue = data;
+  if (roueEnCours) return;
+  const mine = Date.now() + data.wait_mine * 1000, all = Date.now() + data.wait_all * 1000;
+  if (Math.max(mine, all) > finRoue) { finRoue = Math.max(mine, all); raisonRoue = mine >= all ? 'moi' : 'global'; }
+}
+
+async function tournerRoue() {
+  if (roueEnCours) return;
+  roueEnCours = true; majRoue();
+  const { data, error } = await sb.rpc('wuhu_mario_spin');
+  if (error || !data.ok) {
+    roueEnCours = false;
+    if (data?.wait) { finRoue = Date.now() + data.wait * 1000; raisonRoue = data.error === 'delai_global' ? 'global' : 'moi'; }
+    if (data?.error === 'hors_ligne') { statut.online = false; majStatut(); }
+    toast(error ? 'Oups, la roue est bloquée. Réessaie !' : (ERREURS[data.error] || 'Impossible pour le moment.'), 'err');
+    majRoue();
+    return;
+  }
+  // on fait atterrir la roue sur l'événement tiré par la base
+  const i = evenements.findIndex(e => e.key === data.event);
+  const pas = 360 / evenements.length;
+  const cible = 360 - (i + .5) * pas + (Math.random() - .5) * pas * .6;
+  angleRoue = angleRoue - (angleRoue % 360) + 360 * 6 + cible;
+  const roue = document.getElementById('roue');
+  roue.style.transform = `rotate(${angleRoue}deg)`;
+  setTimeout(() => {
+    roueEnCours = false;
+    finRoue = Date.now() + data.wait * 1000; raisonRoue = 'moi';
+    const e = parEvt[data.event] || { icon: data.icon, name: data.name };
+    toast(`${e.icon} ${e.name} chez Raphaël !`, 'ok');
+    document.querySelector('.roue-cadre').classList.add('gagne');
+    setTimeout(() => document.querySelector('.roue-cadre')?.classList.remove('gagne'), 1600);
+    majRoue();
+    chargerFlux();
+  }, 4600);
 }
 
 function majAttentes() {
@@ -112,7 +211,7 @@ function majAttentes() {
 }
 
 function majFlux(liste) {
-  const cle = JSON.stringify(liste.map(x => [x.id, x.status]));
+  const cle = JSON.stringify(liste.map(x => [x.type, x.id, x.status]));
   const zone = document.getElementById('flux');
   if (!zone) return;
   if (cle === dernierFlux) {           // seuls les « il y a … » changent
@@ -122,12 +221,13 @@ function majFlux(liste) {
   dernierFlux = cle;
   if (!liste.length) { zone.innerHTML = '<div class="empty">Personne n\'a encore rien envoyé.</div>'; return; }
   zone.innerHTML = liste.map(x => {
-    const e = parCle[x.enemy] || { icon: '❓', name: x.enemy };
+    const roue = x.type === 'roue';
+    const e = roue ? (parEvt[x.event] || { icon: '🎡', name: x.event }) : (parCle[x.enemy] || { icon: '❓', name: x.enemy });
     const p = x.profil || {};
-    return `<div class="envoi">
+    return `<div class="envoi ${roue ? 'envoi-roue' : ''}">
         ${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" onerror="this.style.visibility='hidden'">`
                        : `<span class="initiale">${esc((p.username || '?').slice(0, 1).toUpperCase())}</span>`}
-        <div class="txt"><b>${esc(p.username || 'Quelqu’un')}</b> a envoyé <b>${esc(e.name)}</b>
+        <div class="txt"><b>${esc(p.username || 'Quelqu’un')}</b> ${roue ? 'a fait tourner la roue : ' : 'a envoyé '}<b>${esc(e.name)}</b>
           <div class="small" data-date="${esc(x.created_at)}">${ilYa(x.created_at)}</div></div>
         <span class="ic">${visuel(e, 32)}</span>
         <span class="etat ${x.status === 'sent' ? 'arrive' : 'attente'}">${x.status === 'sent' ? 'Dans le jeu' : 'En route'}</span>
@@ -147,11 +247,16 @@ async function chargerStatut() {
 }
 
 async function chargerFlux() {
-  const { data, error } = await sb.from('wuhu_mario_sends')
-    .select('id, enemy, status, created_at, profil:wuhu_profiles(username, avatar_url)')
-    .order('id', { ascending: false }).limit(12);
-  if (error) { console.warn(error); return; }
-  majFlux(data);
+  const [envois, tours] = await Promise.all([
+    sb.from('wuhu_mario_sends').select('id, enemy, status, created_at, profil:wuhu_profiles(username, avatar_url)')
+      .order('id', { ascending: false }).limit(12),
+    sb.from('wuhu_mario_spins').select('id, event, status, created_at, profil:wuhu_profiles(username, avatar_url)')
+      .order('id', { ascending: false }).limit(6),
+  ]);
+  if (envois.error) { console.warn(envois.error); return; }
+  const liste = [...envois.data.map(x => ({ ...x, type: 'envoi' })), ...(tours.data || []).map(x => ({ ...x, type: 'roue' }))]
+    .sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 14);
+  majFlux(liste);
 }
 
 const ERREURS = {
@@ -161,6 +266,8 @@ const ERREURS = {
   membre: 'Il faut être membre du serveur Discord.',
   connexion: 'Connecte-toi d\'abord sur le site.',
   ennemi: 'Cet ennemi n\'est pas disponible.',
+  delai_global: 'Un événement vient d\'avoir lieu, patience !',
+  vide: 'Aucun événement disponible pour le moment.',
 };
 
 async function envoyer(bouton) {
@@ -206,11 +313,15 @@ if (!session) {
     } else {
       ennemis = liste;
       parCle = Object.fromEntries(liste.map(e => [e.key, e]));
-      await chargerStatut();
+      const { data: evts } = await sb.from('wuhu_mario_spin_events')
+        .select('key, name, icon, color, image_url').eq('enabled', true).order('sort').order('key');
+      evenements = evts || [];
+      parEvt = Object.fromEntries(evenements.map(e => [e.key, e]));
+      await Promise.all([chargerStatut(), chargerRoue()]);
       page();
       await chargerFlux();
-      setInterval(majAttentes, 250);
-      setInterval(() => { chargerStatut(); chargerFlux(); }, 3000);
+      setInterval(() => { majAttentes(); majRoue(); }, 250);
+      setInterval(() => { chargerStatut(); chargerFlux(); chargerRoue(); }, 3000);
     }
   }
 }

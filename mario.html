@@ -59,6 +59,31 @@
     .etat.attente { background: #fff4cc; color: #9a6a00; }
     .etat.arrive { background: #dbf6e7; color: #1d7b47; }
 
+    .roue-zone { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; justify-content: center;
+      background: linear-gradient(160deg, #fff 0, #fff8e1 100%); }
+    .roue-cadre { position: relative; width: min(320px, 80vw); aspect-ratio: 1; flex: none; }
+    .roue { width: 100%; height: 100%; display: block; transition: transform 4.5s cubic-bezier(.12,.8,.18,1);
+      filter: drop-shadow(0 8px 0 rgba(20,110,160,.15)) drop-shadow(0 14px 24px rgba(20,110,160,.25)); }
+    .roue text { user-select: none; }
+    .roue-fleche { position: absolute; top: -14px; left: 50%; transform: translateX(-50%); z-index: 2; width: 0; height: 0;
+      border-left: 18px solid transparent; border-right: 18px solid transparent; border-top: 34px solid var(--ink);
+      filter: drop-shadow(0 3px 0 #fff); }
+    .roue-centre { position: absolute; inset: 35%; border-radius: 50%; border: 5px solid #fff; cursor: pointer; z-index: 2;
+      font: inherit; font-weight: 800; font-size: clamp(.8rem, 3.6vw, 1.05rem); color: #fff;
+      background: radial-gradient(circle at 35% 30%, #ff8a7a, var(--danger) 60%, #b8322c);
+      box-shadow: 0 5px 0 rgba(0,0,0,.18), 0 8px 20px rgba(232,80,74,.45); transition: transform .12s; }
+    .roue-centre:hover:not(:disabled) { transform: scale(1.06); }
+    .roue-centre:active:not(:disabled) { transform: scale(.95); }
+    .roue-centre:disabled { cursor: not-allowed; filter: grayscale(.7); opacity: .85; }
+    .roue-cadre.gagne { animation: gagne .5s ease-in-out 3; }
+    @keyframes gagne { 50% { transform: scale(1.05); } }
+    .roue-texte { flex: 1; min-width: 220px; max-width: 420px; }
+    .roue-texte h3 { margin: 0 0 4px; }
+    .roue-liste { list-style: none; padding: 0; margin: 12px 0; display: flex; flex-direction: column; gap: 8px; }
+    .roue-liste li { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+    .roue-liste li span { font-size: 24px; width: 30px; text-align: center; }
+    .roue-etat { font-weight: 800; color: var(--sea-dark); }
+    .envoi-roue { border-color: var(--sun); background: #fffbea; }
     .boite-connexion { text-align: center; padding: 34px 20px; }
     .boite-connexion .ic { font-size: 56px; }
     #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(140%); z-index: 50;
@@ -80,6 +105,6 @@
   <footer><a href="./" class="small">← Retour au site de l'île Wuhu</a></footer>
   <div id="toast"></div>
 
-  <script type="module" src="mario.js?v=mario2"></script>
+  <script type="module" src="mario.js?v=mario3"></script>
 </body>
 </html>
