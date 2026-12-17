@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Piège Mario — L'île Wuhu</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🍄</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@400;500;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=mario1">
+  <style>
+    .mario-hero { position: relative; overflow: hidden; display: flex; align-items: center; gap: 20px; flex-wrap: wrap;
+      background: linear-gradient(160deg, #ff6b5b, #e8504a 55%, #c2362f); color: #fff; border-color: #fff; }
+    .mario-hero h1 { margin: 0; text-shadow: 0 3px 0 rgba(0,0,0,.18); }
+    .mario-hero p { margin: 6px 0 0; font-weight: 600; opacity: .95; max-width: 560px; }
+    .mario-hero .gros-icone { font-size: 64px; line-height: 1; filter: drop-shadow(0 5px 0 rgba(0,0,0,.2)); animation: hop 1.2s ease-in-out infinite; }
+    .mario-hero::after { content: ''; position: absolute; right: -40px; bottom: -40px; width: 180px; height: 180px; border-radius: 50%;
+      background: rgba(255,255,255,.12); }
+    @keyframes hop { 50% { transform: translateY(-8px) rotate(-6deg); } }
+
+    .statut { display: inline-flex; align-items: center; gap: 10px; margin-top: 14px; padding: 8px 16px; border-radius: 999px;
+      font-weight: 800; background: rgba(255,255,255,.95); color: var(--ink); box-shadow: 0 3px 0 rgba(0,0,0,.12); }
+    .statut .point { width: 12px; height: 12px; border-radius: 50%; background: #b8c6d1; }
+    .statut.on .point { background: var(--win); box-shadow: 0 0 0 0 rgba(47,179,107,.6); animation: pulse 1.6s infinite; }
+    @keyframes pulse { 70% { box-shadow: 0 0 0 10px rgba(47,179,107,0); } 100% { box-shadow: 0 0 0 0 rgba(47,179,107,0); } }
+
+    .rangee { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+    .rangee .small b { color: var(--sea-dark); }
+    .grille { display: grid; grid-template-columns: repeat(auto-fill, minmax(132px, 1fr)); gap: 14px; margin-top: 12px; }
+    .ennemi { position: relative; font: inherit; cursor: pointer; border: 3px solid #fff; border-radius: var(--radius);
+      background: var(--card); box-shadow: var(--shadow); padding: 16px 8px 12px; text-align: center; color: var(--ink);
+      transition: transform .12s, box-shadow .12s, filter .15s; overflow: hidden; }
+    .ennemi:hover:not(:disabled) { transform: translateY(-4px) rotate(-1.5deg); box-shadow: 0 10px 0 rgba(20,110,160,.10), 0 16px 34px rgba(20,110,160,.18); }
+    .ennemi:active:not(:disabled) { transform: translateY(2px) scale(.97); }
+    .ennemi .ic { font-size: 46px; line-height: 1.1; display: block; filter: drop-shadow(0 4px 0 rgba(0,0,0,.08)); }
+    .ennemi .nom { display: block; font-weight: 800; margin-top: 8px; font-size: .95rem; }
+    .ennemi.gros { background: linear-gradient(180deg, #fff 0, #fff3f2 100%); }
+    .ennemi.gros::before { content: 'GROS'; position: absolute; top: 8px; right: -26px; transform: rotate(35deg);
+      background: var(--danger); color: #fff; font-size: .62rem; font-weight: 800; padding: 2px 30px; letter-spacing: .08em; }
+    .ennemi:disabled { cursor: not-allowed; filter: grayscale(.85); opacity: .6; }
+    .ennemi .attente { position: absolute; inset: 0; display: none; align-items: center; justify-content: center;
+      background: rgba(35,65,90,.72); color: #fff; font-size: 1.6rem; font-weight: 800; }
+    .grille.en-attente .ennemi .attente { display: flex; }
+    .ennemi.parti { animation: parti .6s ease-in; }
+    @keyframes parti { 30% { transform: translateY(-10px) scale(1.06); } 100% { transform: translateY(0); } }
+
+    .flux { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+    .envoi { display: flex; align-items: center; gap: 12px; padding: 10px 14px; border-radius: 16px; background: var(--card);
+      border: 2px solid var(--line); animation: entre .35s ease-out; }
+    @keyframes entre { from { opacity: 0; transform: translateX(-14px); } }
+    .envoi img { width: 38px; height: 38px; border-radius: 50%; object-fit: cover; background: var(--sky2); flex: none; }
+    .envoi .initiale { width: 38px; height: 38px; border-radius: 50%; flex: none; display: flex; align-items: center; justify-content: center;
+      background: var(--sea); color: #fff; font-weight: 800; }
+    .envoi .txt { flex: 1; min-width: 0; }
+    .envoi .txt b { color: var(--sea-dark); }
+    .envoi .ic { font-size: 28px; }
+    .etat { font-size: .78rem; font-weight: 800; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
+    .etat.attente { background: #fff4cc; color: #9a6a00; }
+    .etat.arrive { background: #dbf6e7; color: #1d7b47; }
+
+    .boite-connexion { text-align: center; padding: 34px 20px; }
+    .boite-connexion .ic { font-size: 56px; }
+    #toast { position: fixed; left: 50%; bottom: 26px; transform: translateX(-50%) translateY(140%); z-index: 50;
+      padding: 12px 22px; border-radius: 999px; background: var(--ink); color: #fff; font-weight: 800;
+      box-shadow: 0 8px 24px rgba(0,0,0,.25); transition: transform .3s cubic-bezier(.2,1.4,.4,1); max-width: calc(100% - 32px); }
+    #toast.on { transform: translateX(-50%) translateY(0); }
+    #toast.ok { background: var(--win); }
+    #toast.err { background: var(--danger); }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <a href="./" class="brand"><span class="logo">🏝️</span><span>L'île Wuhu</span></a>
+    <div id="user"></div>
+  </header>
+
+  <main id="app"><div class="loading">Chargement…</div></main>
+
+  <footer><a href="./" class="small">← Retour au site de l'île Wuhu</a></footer>
+  <div id="toast"></div>
+
+  <script type="module" src="mario.js?v=mario1"></script>
+</body>
+</html>
