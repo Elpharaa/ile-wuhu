@@ -19,6 +19,8 @@
     .ms-ic { font-size:48px; }
     @keyframes ms-pulse { 50% { box-shadow: 0 0 28px #ff3355; transform: scale(1.01); } }
     .ennemi.bonus { background: linear-gradient(180deg,#e9fff6,#c8f5e3); border-color:#2fbf8f; }
+    .ennemi.evt { border-color: var(--c); background: linear-gradient(180deg,#fff, color-mix(in srgb, var(--c) 22%, #fff)); }
+    .ennemi.evt .nom { color: color-mix(in srgb, var(--c) 70%, #000); }
     .ms-admin { display:flex; gap:12px; align-items:center; margin:8px 0 16px; }
     #ms-btn { background:#222; color:#fff; border:2px solid #ff3355; }
     #ms-btn.on { background:#d00020; }
@@ -118,6 +120,6 @@
   <footer><a href="./" class="small">← Retour au site de l'île Wuhu</a></footer>
   <div id="toast"></div>
 
-  <script type="module" src="mario.js?v=mario6"></script>
+  <script type="module" src="mario.js?v=mario7"></script>
 </body>
 </html>

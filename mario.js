@@ -85,20 +85,13 @@ function page() {
     ${estAdmin ? `<div class="ms-admin"><button class="btn" id="ms-btn">💀 Mort subite</button><span class="small muted">Visible seulement par les admins</span></div>` : ''}
 
     <section>
-      <div class="rangee"><h2>🎡 Roue des événements</h2><span class="small">1 tour toutes les <b id="d-roue">${statutRoue.spin_delay}</b> s par membre</span></div>
-      <div class="card roue-zone">
-        <div class="roue-cadre">
-          <div class="roue-fleche"></div>
-          <svg class="roue" id="roue" viewBox="-110 -110 220 220">${dessinRoue()}</svg>
-          <button class="roue-centre" id="roue-btn" title="Tourner la roue">TOURNE&nbsp;!</button>
-        </div>
-        <div class="roue-texte">
-          <h3>Déclenche un énorme événement !</h3>
-          <p class="muted">Tourne la roue : ce qui sort arrive direct dans le jeu de Raphaël.</p>
-          <ul class="roue-liste">${evenements.map(e => `<li><span>${visuel(e, 26)}</span>${esc(e.name)}</li>`).join('')}</ul>
-          <div class="roue-etat" id="roue-etat"></div>
-        </div>
-      </div>
+      <div class="rangee"><h2>💥 Événements</h2><span class="small">1 événement toutes les <b id="d-roue">${statutRoue.spin_delay}</b> s par membre</span></div>
+      <p class="muted" style="margin:-4px 0 10px">Choisis l'événement que tu veux déclencher dans le jeu de Raphaël !</p>
+      <div class="grille evts" id="g-evt">${evenements.map(e => `
+        <button class="ennemi evt" data-evt="${esc(e.key)}" style="--c:${esc(e.color || '#7b2ff7')}" title="Déclencher : ${esc(e.name)}">
+          <span class="ic">${visuel(e, 56)}</span><span class="nom">${esc(e.name)}</span><span class="attente"></span>
+        </button>`).join('')}</div>
+      <div class="roue-etat" id="roue-etat"></div>
     </section>
 
     <section>
@@ -122,7 +115,7 @@ function page() {
     </section>`;
 
   app.querySelectorAll('.ennemi').forEach(b => b.addEventListener('click', () => envoyer(b)));
-  document.getElementById('roue-btn').addEventListener('click', tournerRoue);
+  app.querySelectorAll('.evt').forEach(b => b.addEventListener('click', () => choisirEvenement(b.dataset.evt)));
   document.getElementById('ms-btn')?.addEventListener('click', basculerMortSubite);
   majStatut();
   majAttentes();
@@ -178,17 +171,20 @@ function dessinRoue() {
 }
 
 function majRoue() {
-  const btn = document.getElementById('roue-btn');
   const etat = document.getElementById('roue-etat');
-  if (!btn) return;
+  const grille = document.getElementById('g-evt');
+  if (!grille) return;
   const reste = Math.ceil((finRoue - Date.now()) / 1000);
-  btn.disabled = roueEnCours || !statut.online || reste > 0;
+  const bloque = roueEnCours || !statut.online || reste > 0;
+  grille.querySelectorAll('.evt').forEach(b => { b.disabled = bloque; });
+  grille.classList.toggle('en-attente', reste > 0);
+  if (reste > 0) grille.querySelectorAll('.attente').forEach(a => { a.textContent = `⏳ ${reste} s`; });
   if (!statut.online) etat.textContent = '😴 Le jeu est éteint pour le moment';
-  else if (roueEnCours) etat.textContent = '🎡 La roue tourne…';
+  else if (roueEnCours) etat.textContent = '🚀 Envoi en cours…';
   else if (reste > 0) etat.textContent = raisonRoue === 'global'
-    ? `⏳ Un événement vient d'avoir lieu : la roue revient dans ${reste} s`
-    : `⏳ Tu pourras retourner la roue dans ${reste} s`;
-  else etat.textContent = '✨ La roue est prête !';
+    ? `⏳ Un événement vient d'avoir lieu : prochain possible dans ${reste} s`
+    : `⏳ Tu pourras relancer un événement dans ${reste} s`;
+  else etat.textContent = '✨ Choisis ton événement !';
 }
 
 async function chargerRoue() {
@@ -200,35 +196,23 @@ async function chargerRoue() {
   if (Math.max(mine, all) > finRoue) { finRoue = Math.max(mine, all); raisonRoue = mine >= all ? 'moi' : 'global'; }
 }
 
-async function tournerRoue() {
+async function choisirEvenement(cle) {
   if (roueEnCours) return;
   roueEnCours = true; majRoue();
-  const { data, error } = await sb.rpc('wuhu_mario_spin');
+  const { data, error } = await sb.rpc('wuhu_mario_choose', { p_event: cle });
+  roueEnCours = false;
   if (error || !data.ok) {
-    roueEnCours = false;
     if (data?.wait) { finRoue = Date.now() + data.wait * 1000; raisonRoue = data.error === 'delai_global' ? 'global' : 'moi'; }
     if (data?.error === 'hors_ligne') { statut.online = false; majStatut(); }
-    toast(error ? 'Oups, la roue est bloquée. Réessaie !' : (ERREURS[data.error] || 'Impossible pour le moment.'), 'err');
+    toast(error ? 'Oups, ça n\'a pas marché. Réessaie !' : (ERREURS[data.error] || 'Impossible pour le moment.'), 'err');
     majRoue();
     return;
   }
-  // on fait atterrir la roue sur l'événement tiré par la base
-  const i = evenements.findIndex(e => e.key === data.event);
-  const pas = 360 / evenements.length;
-  const cible = 360 - (i + .5) * pas + (Math.random() - .5) * pas * .6;
-  angleRoue = angleRoue - (angleRoue % 360) + 360 * 6 + cible;
-  const roue = document.getElementById('roue');
-  roue.style.transform = `rotate(${angleRoue}deg)`;
-  setTimeout(() => {
-    roueEnCours = false;
-    finRoue = Date.now() + data.wait * 1000; raisonRoue = 'moi';
-    const e = parEvt[data.event] || { icon: data.icon, name: data.name };
-    toast(`${e.icon} ${e.name} chez Raphaël !`, 'ok');
-    document.querySelector('.roue-cadre').classList.add('gagne');
-    setTimeout(() => document.querySelector('.roue-cadre')?.classList.remove('gagne'), 1600);
-    majRoue();
-    chargerFlux();
-  }, 4600);
+  finRoue = Date.now() + data.wait * 1000; raisonRoue = 'moi';
+  const e = parEvt[data.event] || { icon: data.icon, name: data.name };
+  toast(`${e.icon} ${e.name} chez Raphaël !`, 'ok');
+  majRoue();
+  chargerFlux();
 }
 
 function majAttentes() {
@@ -258,7 +242,7 @@ function majFlux(liste) {
     return `<div class="envoi ${roue ? 'envoi-roue' : ''}">
         ${p.avatar_url ? `<img src="${esc(p.avatar_url)}" alt="" onerror="this.style.visibility='hidden'">`
                        : `<span class="initiale">${esc((p.username || '?').slice(0, 1).toUpperCase())}</span>`}
-        <div class="txt"><b>${esc(p.username || 'Quelqu’un')}</b> ${roue ? 'a fait tourner la roue : ' : 'a envoyé '}<b>${esc(e.name)}</b>
+        <div class="txt"><b>${esc(p.username || 'Quelqu’un')}</b> ${roue ? 'a déclenché ' : 'a envoyé '}<b>${esc(e.name)}</b>
           <div class="small" data-date="${esc(x.created_at)}">${ilYa(x.created_at)}</div></div>
         <span class="ic">${visuel(e, 32)}</span>
         <span class="etat ${x.status === 'sent' ? 'arrive' : 'attente'}">${x.status === 'sent' ? 'Dans le jeu' : 'En route'}</span>
