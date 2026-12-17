@@ -91,6 +91,9 @@ async function supabaseApi() {
       return files.filter(f => f.id).map(f => ({ name: f.name, path: 'galerie/' + f.name, url: sb.storage.from('wuhu').getPublicUrl('galerie/' + f.name).data.publicUrl }));
     },
     deleteImage: async path => ok(await sb.storage.from('wuhu').remove([path])),
+    // Piège Mario : images des ennemis
+    listMarioEnemies: async () => ok(await sb.from('wuhu_mario_enemies').select('key, name, icon, big, image_url').order('sort')),
+    setMarioEnemyImage: async (key, url) => ok(await sb.from('wuhu_mario_enemies').update({ image_url: url }).eq('key', key)),
     // ----- Équipes (2 contre 2) -----
     listTeams: async tid => ok(await sb.from('wuhu_teams').select('*').eq('tournament_id', tid).order('created_at')),
     createTeam: async (tid, name, members) => ok(await sb.from('wuhu_teams').insert({ tournament_id: tid, name, members })),
@@ -540,6 +543,8 @@ function demoApi() {
     async deletePhoto(ph) { photos = photos.filter(p => p.id !== ph.id); },
     async likePhoto(pid, uid, on) { const p = photos.find(x => x.id === pid); p.likes = p.likes.filter(l => l.user_id !== uid); if (on) p.likes.push({ user_id: uid }); },
     async deleteImage(path) { gallery = gallery.filter(g => g.path !== path); },
+    async listMarioEnemies() { return [{ key: 'goomba', name: 'Goomba', icon: '🍄', big: false, image_url: null }, { key: 'sumo', name: 'Frère Sumo', icon: '💪', big: true, image_url: null }]; },
+    async setMarioEnemyImage() {},
     async getTheme() { return clone(settings); },
     async compMembers(cid) { return clone(compRegs.filter(r => r.competition_id === cid)); },
     async joinCompetition(cid, uid = me.id) {

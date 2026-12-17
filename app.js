@@ -1,7 +1,7 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261207l';
+import { api, DEMO } from './api.js?v=20261217n';
 import { CONFIG } from './config.js';
 import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207l';
 
@@ -3635,6 +3635,7 @@ async function pageSettings(tab = 'fond') {
       <button data-tab="quiz">🧠 Quiz</button>
       <button data-tab="blindtest">🎵 Blind test</button>
       <button data-tab="ecrans">🎬 Écrans d'attente</button>
+      <button data-tab="mario">🍄 Piège Mario</button>
     </div>
     <div id="set-body"></div>`;
   const body = $('#set-body');
@@ -3715,7 +3716,8 @@ async function pageSettings(tab = 'fond') {
   const showGallery = async () => {
     body.innerHTML = '<div class="loading">Chargement…</div>';
     const list = await safe(() => api.listGallery()) || [];
-    const targets = `<option value="">Utiliser pour…</option><option value="__bg">Fond d'écran</option>${ICON_SLOTS.map(([k, l]) => `<option value="${k}">Icône : ${esc(l)}</option>`).join('')}`;
+    const ennemis = await safe(() => api.listMarioEnemies()) || [];
+    const targets = `<option value="">Utiliser pour…</option><option value="__bg">Fond d'écran</option>${ICON_SLOTS.map(([k, l]) => `<option value="${k}">Icône : ${esc(l)}</option>`).join('')}${ennemis.length ? `<optgroup label="🍄 Piège Mario">${ennemis.map(e => `<option value="__mario:${esc(e.key)}">Ennemi : ${esc(e.name)}</option>`).join('')}</optgroup>` : ''}`;
     body.innerHTML = `
       <div class="page-head"><p class="small">Range ici toutes tes images personnalisées, puis utilise-les comme fond ou comme icône.</p>
         <button class="btn primary sm" id="g-add">+ Ajouter des images</button></div>
@@ -3747,8 +3749,39 @@ async function pageSettings(tab = 'fond') {
     body.querySelectorAll('[data-use]').forEach(sel => sel.onchange = () => safe(async () => {
       const v = sel.value; if (!v) return;
       if (v === '__bg') { await saveTheme({ background_url: sel.dataset.use }); toast('Fond d\'écran changé'); }
+      else if (v.startsWith('__mario:')) { await api.setMarioEnemyImage(v.slice(8), sel.dataset.use); toast('Image de l\'ennemi changée 🍄'); }
       else { await saveIcon(v, sel.dataset.use); toast('Icône changée'); }
       sel.value = '';
+    }));
+  };
+
+  const showMario = async () => {
+    body.innerHTML = '<div class="loading">Chargement…</div>';
+    const list = await safe(() => api.listMarioEnemies()) || [];
+    const carte = e => `
+      <div class="card icon-card ${e.image_url ? 'custom' : ''}">
+        <div class="icon-show">${e.image_url ? `<img src="${esc(e.image_url)}" alt="" style="max-width:88px;max-height:88px;object-fit:contain">` : `<span style="font-size:52px;line-height:1">${esc(e.icon)}</span>`}</div>
+        <strong>${esc(e.name)}${e.big ? ' <small class="muted">(gros)</small>' : ''}</strong>
+        <div class="row">
+          <button class="btn ghost sm" data-mset="${esc(e.key)}">Changer</button>
+          ${e.image_url ? `<button class="btn ghost sm" data-mreset="${esc(e.key)}">Emoji</button>` : ''}
+        </div>
+      </div>`;
+    body.innerHTML = `
+      <p class="small">Remplace l'emoji de chaque ennemi de la page <a href="mario.html"><b>Piège Mario</b></a> par ta propre image (PNG avec fond transparent conseillé). Tu peux aussi passer par « Mes images » puis « Utiliser pour… ». « Emoji » remet l'emoji d'origine.</p>
+      <h3>🐢 Petits ennemis</h3>
+      <div class="grid icon-grid">${list.filter(e => !e.big).map(carte).join('')}</div>
+      <h3 style="margin-top:22px">💪 Gros ennemis</h3>
+      <div class="grid icon-grid">${list.filter(e => e.big).map(carte).join('')}</div>`;
+    body.querySelectorAll('[data-mset]').forEach(b => b.onclick = async () => {
+      const [f] = await pick('image/png,image/jpeg,image/webp,image/gif,image/svg+xml'); if (!f || tooBig(f)) return;
+      await safe(async () => {
+        const url = await api.uploadImage(await shrinkImage(f, 256), 'mario');
+        await api.setMarioEnemyImage(b.dataset.mset, url); toast('Image de l\'ennemi changée 🍄'); showMario();
+      });
+    });
+    body.querySelectorAll('[data-mreset]').forEach(b => b.onclick = () => safe(async () => {
+      await api.setMarioEnemyImage(b.dataset.mreset, null); showMario();
     }));
   };
 
@@ -3757,7 +3790,7 @@ async function pageSettings(tab = 'fond') {
     ({ fond: showBg, icones: showIcons, galerie: showGallery,
        quiz: () => { body.innerHTML = '<section id="quiz-admin"></section>'; drawQuizAdmin(); },
        blindtest: () => { body.innerHTML = '<section id="bt-admin"></section>'; drawBtAdmin(); },
-       ecrans: () => drawScenesAdmin(body) })[k]?.();
+       ecrans: () => drawScenesAdmin(body), mario: showMario })[k]?.();
     history.replaceState(null, '', '#/parametres/' + k);
   };
   app.querySelectorAll('.tabs button').forEach(b => b.addEventListener('click', () => show(b.dataset.tab)));

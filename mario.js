@@ -10,6 +10,9 @@ const sb = createClient(CONFIG.SUPABASE_URL, CONFIG.SUPABASE_ANON_KEY, {
 });
 
 const app = document.getElementById('app');
+const visuel = (e, taille) => e.image_url
+  ? `<img class="img-ennemi" src="${esc(e.image_url)}" alt="${esc(e.name)}" style="width:${taille}px;height:${taille}px;object-fit:contain">`
+  : esc(e.icon);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 let ennemis = [];
@@ -48,7 +51,7 @@ function pasConnecte(message) {
 // ---------- affichage ----------
 function carte(e) {
   return `<button class="ennemi ${e.big ? 'gros' : ''}" data-cle="${esc(e.key)}" title="Envoyer ${esc(e.name)}">
-      <span class="ic">${esc(e.icon)}</span><span class="nom">${esc(e.name)}</span>
+      <span class="ic">${visuel(e, 56)}</span><span class="nom">${esc(e.name)}</span>
       <span class="attente"></span>
     </button>`;
 }
@@ -126,7 +129,7 @@ function majFlux(liste) {
                        : `<span class="initiale">${esc((p.username || '?').slice(0, 1).toUpperCase())}</span>`}
         <div class="txt"><b>${esc(p.username || 'Quelqu’un')}</b> a envoyé <b>${esc(e.name)}</b>
           <div class="small" data-date="${esc(x.created_at)}">${ilYa(x.created_at)}</div></div>
-        <span class="ic">${esc(e.icon)}</span>
+        <span class="ic">${visuel(e, 32)}</span>
         <span class="etat ${x.status === 'sent' ? 'arrive' : 'attente'}">${x.status === 'sent' ? 'Dans le jeu' : 'En route'}</span>
       </div>`;
   }).join('');
@@ -178,7 +181,7 @@ async function envoyer(bouton) {
   }
   finAttente[taille] = Date.now() + data.wait * 1000;
   bouton.classList.remove('parti'); void bouton.offsetWidth; bouton.classList.add('parti');
-  toast(`${e.icon} ${e.name} envoyé à Mario !`, 'ok');
+  toast(`${e.image_url ? '🍄' : e.icon} ${e.name} envoyé à Mario !`, 'ok');
   majAttentes();
   chargerFlux();
 }
@@ -197,7 +200,7 @@ if (!session) {
         ? `<img src="${esc(moi.avatar_url)}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover" onerror="this.style.display='none'">`
         : ''}${esc(moi.username)}</span>`;
     const { data: liste, error } = await sb.from('wuhu_mario_enemies')
-      .select('key, name, icon, big, sort').eq('enabled', true).order('sort');
+      .select('key, name, icon, big, sort, image_url').eq('enabled', true).order('sort');
     if (error) {
       app.innerHTML = '<div class="card empty">Impossible de charger les ennemis.</div>';
     } else {
