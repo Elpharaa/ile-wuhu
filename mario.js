@@ -56,7 +56,7 @@ function pasConnecte(message) {
 
 // ---------- affichage ----------
 function carte(e) {
-  return `<button class="ennemi ${e.big ? 'gros' : ''}" data-cle="${esc(e.key)}" title="Envoyer ${esc(e.name)}">
+  return `<button class="ennemi ${e.big ? 'gros' : ''} ${e.kind === 'bonus' ? 'bonus' : ''}" data-cle="${esc(e.key)}" title="Envoyer ${esc(e.name)}">
       <span class="ic">${visuel(e, 56)}</span><span class="nom">${esc(e.name)}</span>
       <span class="attente"></span>
     </button>`;
@@ -65,8 +65,9 @@ function carte(e) {
 let estAdmin = false;
 
 function page() {
-  const petits = ennemis.filter(e => !e.big);
-  const gros = ennemis.filter(e => e.big);
+  const bonus = ennemis.filter(e => e.kind === 'bonus');
+  const petits = ennemis.filter(e => !e.big && e.kind !== 'bonus');
+  const gros = ennemis.filter(e => e.big && e.kind !== 'bonus');
   app.innerHTML = `
     <div class="card mario-hero">
       <div class="gros-icone">😈</div>
@@ -98,6 +99,11 @@ function page() {
           <div class="roue-etat" id="roue-etat"></div>
         </div>
       </div>
+    </section>
+
+    <section>
+      <div class="rangee"><h2>🎁 Bonus pour Raphaël</h2><span class="small">Sois sympa : offre-lui un pouvoir !</span></div>
+      <div class="grille" id="g-bonus">${bonus.map(carte).join('')}</div>
     </section>
 
     <section>
@@ -333,7 +339,7 @@ if (!session) {
         ? `<img src="${esc(moi.avatar_url)}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover" onerror="this.style.display='none'">`
         : ''}${esc(moi.username)}</span>`;
     const { data: liste, error } = await sb.from('wuhu_mario_enemies')
-      .select('key, name, icon, big, sort, image_url').eq('enabled', true).order('sort');
+      .select('key, name, icon, big, sort, image_url, kind').eq('enabled', true).order('sort');
     if (error) {
       app.innerHTML = '<div class="card empty">Impossible de charger les ennemis.</div>';
     } else {
