@@ -62,6 +62,8 @@ function carte(e) {
     </button>`;
 }
 
+let estAdmin = false;
+
 function page() {
   const petits = ennemis.filter(e => !e.big);
   const gros = ennemis.filter(e => e.big);
@@ -75,8 +77,14 @@ function page() {
       </div>
     </div>
 
+    <div class="card mort-subite" id="mort-subite" hidden>
+      <div class="ms-ic">💀</div>
+      <div><h2>MORT SUBITE !</h2><p>Plus aucun délai : envoie des ennemis et tourne la roue autant que tu veux !</p></div>
+    </div>
+    ${estAdmin ? `<div class="ms-admin"><button class="btn" id="ms-btn">💀 Mort subite</button><span class="small muted">Visible seulement par les admins</span></div>` : ''}
+
     <section>
-      <div class="rangee"><h2>🎡 Roue des événements</h2><span class="small">1 tour toutes les <b>${statutRoue.spin_delay}</b> s par membre</span></div>
+      <div class="rangee"><h2>🎡 Roue des événements</h2><span class="small">1 tour toutes les <b id="d-roue">${statutRoue.spin_delay}</b> s par membre</span></div>
       <div class="card roue-zone">
         <div class="roue-cadre">
           <div class="roue-fleche"></div>
@@ -109,6 +117,7 @@ function page() {
 
   app.querySelectorAll('.ennemi').forEach(b => b.addEventListener('click', () => envoyer(b)));
   document.getElementById('roue-btn').addEventListener('click', tournerRoue);
+  document.getElementById('ms-btn')?.addEventListener('click', basculerMortSubite);
   majStatut();
   majAttentes();
 }
@@ -122,8 +131,24 @@ function majStatut() {
     : 'Le jeu est éteint pour le moment';
   document.getElementById('d-petit').textContent = statut.small_delay;
   document.getElementById('d-gros').textContent = statut.big_delay;
+  const ms = !!statut.sudden_death;
+  document.getElementById('mort-subite').hidden = !ms;
+  document.body.classList.toggle('mode-ms', ms);
+  const d = document.getElementById('d-roue'); if (d) d.textContent = ms ? 0 : statutRoue.spin_delay;
+  const b = document.getElementById('ms-btn');
+  if (b) { b.textContent = ms ? '🛑 Arrêter la mort subite' : '💀 Activer la mort subite'; b.classList.toggle('on', ms); }
   app.querySelectorAll('.ennemi').forEach(b => { b.disabled = !statut.online; });
   majRoue();
+}
+
+async function basculerMortSubite() {
+  const b = document.getElementById('ms-btn');
+  b.disabled = true;
+  const { data, error } = await sb.rpc('wuhu_mario_set_sudden_death', { p_on: !statut.sudden_death });
+  b.disabled = false;
+  if (error || !data?.ok) { alert('Impossible : réservé aux admins.'); return; }
+  statut.sudden_death = data.sudden_death;
+  majStatut();
 }
 
 // ---------- roue ----------
@@ -299,10 +324,11 @@ if (!session) {
   pasConnecte('Il faut un compte Discord');
 } else {
   const { data: moi } = await sb.from('wuhu_profiles')
-    .select('username, avatar_url, in_guild').eq('id', session.user.id).maybeSingle();
+    .select('username, avatar_url, in_guild, is_admin').eq('id', session.user.id).maybeSingle();
   if (!moi || !moi.in_guild) {
     pasConnecte(moi ? 'Réservé aux membres du serveur' : 'Profil introuvable');
   } else {
+    estAdmin = !!moi.is_admin;
     document.getElementById('user').innerHTML = `<span class="me">${moi.avatar_url
         ? `<img src="${esc(moi.avatar_url)}" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover" onerror="this.style.display='none'">`
         : ''}${esc(moi.username)}</span>`;
