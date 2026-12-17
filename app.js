@@ -326,6 +326,7 @@ function renderNav() {
            <a href="#/pantheon" class="${sub('#/pantheon')}">🏛️ Panthéon</a>
            <a href="#/quiz" class="${sub('#/quiz')}">🧠 Quiz du jour</a>
            <a href="#/blindtest" class="${sub('#/blindtest')}">🎵 Blind test</a>
+           <a href="mario.html">🍄 Piège Mario</a>
            <a href="#/idees" class="${sub('#/idees')}">💡 Boîte à idées</a>
            <a href="#/defis" class="${sub('#/defis')}">⚔️ Mes défis${state.duelCount ? `<span class="notif in">${state.duelCount}</span>` : ''}</a>
            <a href="#/succes" class="${sub('#/succes')}">🏅 Mes succès${state.achCount ? `<span class="notif in">${state.achCount}</span>` : ''}</a>
@@ -600,6 +601,7 @@ async function pageGames() {
       <a class="card bt-home" href="#/blindtest"><span class="bt-home-ic">🎧</span><span><b>Blind test</b><small>La musique du jour et des parties en multijoueur avec tes amis !</small></span><span class="bt-home-go">Jouer →</span></a>
       <a class="card bt-home duel-home" href="#/defis"><span class="bt-home-ic">⚔️</span><span><b>Défis</b><small>Défie n'importe quel membre, en ligne ou en vrai, sur le jeu de ton choix.</small></span><span class="bt-home-go">Défier →</span></a>
       <a class="card bt-home quiz-home" href="#/quiz"><span class="bt-home-ic">🧠</span><span><b>Classement du quiz</b><small>Qui a le plus de bonnes réponses ce mois-ci ?</small></span><span class="bt-home-go">Voir →</span></a>
+      <a class="card bt-home" href="mario.html"><span class="bt-home-ic">🍄</span><span><b>Piège Mario</b><small>Envoie des ennemis en direct dans le New Super Mario Bros. Wii de Raphaël !</small></span><span class="bt-home-go">Piéger →</span></a>
     </div>`;
   await drawQuiz('#games-quiz');
 }
