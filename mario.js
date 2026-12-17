@@ -49,7 +49,7 @@ function pasConnecte(message) {
     <div class="card boite-connexion">
       <div class="ic">🍄</div>
       <h2>${esc(message)}</h2>
-      <p class="muted">Connecte-toi d'abord sur le site de l'île Wuhu avec Discord, puis reviens ici.</p>
+      <p class="muted">Pour envoyer des ennemis dans le jeu et tourner la roue, il faut un compte Discord : connecte-toi sur le site de l'île Wuhu, puis reviens ici.</p>
       <a class="btn primary big" href="./">Aller sur le site</a>
     </div>`;
 }
@@ -296,7 +296,7 @@ async function envoyer(bouton) {
 // ---------- démarrage ----------
 const { data: { session } } = await sb.auth.getSession();
 if (!session) {
-  pasConnecte('Tu n\'es pas connecté');
+  pasConnecte('Il faut un compte Discord');
 } else {
   const { data: moi } = await sb.from('wuhu_profiles')
     .select('username, avatar_url, in_guild').eq('id', session.user.id).maybeSingle();

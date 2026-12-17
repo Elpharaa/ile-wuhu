@@ -1,11 +1,39 @@
 // =====================================================================
 //  Site de l'île Wuhu — interface
 // =====================================================================
-import { api, DEMO } from './api.js?v=20261217n';
+import { api as apiBrut, DEMO } from './api.js?v=20261217n';
 import { CONFIG } from './config.js';
 import { resolveBracket, roundTitle, bracketFromPlacement, placementFor, syncPlacement, shuffled } from './bracket.js?v=20261207l';
 
 const app = document.getElementById('app');
+
+// ---------- Visiteurs : le site est ouvert à tous, mais participer demande un compte Discord ----------
+const VISITEUR = Object.freeze({ id: '00000000-0000-0000-0000-000000000000', username: 'Visiteur', avatar_url: null, roles: [],
+  in_guild: true, is_admin: false, is_guest: false, visitor: true });
+const estVisiteur = () => !!state.me?.visitor;
+// Ce que fait un visiteur qui essaie d'agir (s'inscrire, gagner des rubis, jouer…) : on lui propose de se connecter
+const ACTION = /^(join|leave|create|update|delete|save|rename|react|duelAct|quiz(Answer|Save|Delete)|likePhoto|addGuest|report|bt(Answer|Check|Finish|Save|Delete)|btRoom(Create|Join|Leave|Start|Answer|Reveal|Next)|welcome|addLedger|clear|buy|equip|setM|addExtra|open|claim|vote|upload)/;
+// Lectures qui demandent d'être connecté : le visiteur reçoit simplement « rien »
+const LECTURE_PERSO = { quizBoard: [], quizResult: null, myStats: {}, btResult: null, btRoomState: null, myDuels: null };
+const api = new Proxy(apiBrut, {
+  get(cible, cle) {
+    const f = cible[cle];
+    if (typeof f !== 'function' || !estVisiteur()) return f;
+    if (cle in LECTURE_PERSO) return async () => LECTURE_PERSO[cle];
+    if (ACTION.test(cle)) return () => { besoinCompte(); return Promise.reject(new Error('Il faut un compte Discord')); };
+    return f;
+  },
+});
+function besoinCompte() {
+  const box = openModal(`
+    <h2>🔒 Il faut un compte Discord</h2>
+    <p>Pour t'inscrire à un tournoi, gagner des rubis, jouer aux jeux et défier les autres membres, connecte-toi avec ton compte Discord. C'est gratuit et ça ne prend que quelques secondes.</p>
+    <div class="actions" style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">
+      <button class="btn discord big" id="login-modal">Se connecter avec Discord</button>
+      <button class="btn ghost" data-close>Plus tard</button>
+    </div>`);
+  box.querySelector('#login-modal').addEventListener('click', () => apiBrut.signIn());
+}
 const state = { me: null, miis: new Map(), roles: new Map(), colors: new Map(), items: new Map(), balances: new Map(), theme: {}, icons: {} };
 let unsubscribe = null;
 
@@ -207,7 +235,7 @@ function toast(msg, type = 'ok') {
   clearTimeout(toast._t); toast._t = setTimeout(() => (t.className = ''), 3200);
 }
 async function safe(fn) {
-  try { return await fn(); } catch (e) { console.error(e); toast(e.message || 'Oups, une erreur est survenue', 'err'); }
+  try { return await fn(); } catch (e) { if (e.message === 'Il faut un compte Discord') return; console.error(e); toast(e.message || 'Oups, une erreur est survenue', 'err'); }
 }
 
 // ---------- Fenêtre modale ----------
@@ -317,7 +345,15 @@ function renderNav() {
   document.body.classList.toggle('with-dock', !!me?.in_guild);
   lastTab = cur;
   const sub = h => hash.startsWith(h) ? 'active' : '';
-  $('#user').innerHTML = me
+  let bar = $('#visiteur-bar');
+  if (!bar) {
+    bar = document.createElement('div'); bar.id = 'visiteur-bar';
+    bar.innerHTML = '👀 Tu visites l\'île en invité. <b>Connecte-toi avec Discord</b> pour t\'inscrire aux tournois et gagner des rubis.';
+    bar.addEventListener('click', () => apiBrut.signIn());
+    app.parentNode.insertBefore(bar, app);
+  }
+  bar.hidden = !me?.visitor;
+  $('#user').innerHTML = me && !me.visitor
     ? `${me.in_guild ? `<a href="#/boutique" class="wallet">${rubis(bal(me.id).rubis)}</a>` : ''}
        <div class="me-wrap">
          <button class="me" id="me-btn" aria-haspopup="true" aria-expanded="false">${(state.achCount || 0) + (state.duelCount || 0) ? `<span class="notif">${(state.achCount || 0) + (state.duelCount || 0)}</span>` : ''}${avatar(me, 'av sm')}<span class="me-name">${uname(me)}</span><span class="caret">▾</span></button>
@@ -344,7 +380,7 @@ function renderNav() {
     btn.addEventListener('click', e => { e.stopPropagation(); menu.hidden = !menu.hidden; btn.setAttribute('aria-expanded', String(!menu.hidden)); });
     menu.addEventListener('click', e => { if (e.target.closest('a')) close(); });
   }
-  $('#logout')?.addEventListener('click', () => api.signOut().then(() => { state.me = null; location.hash = '#/'; renderNav(); route(); }));
+  $('#logout')?.addEventListener('click', () => api.signOut().then(() => { state.me = VISITEUR; location.hash = '#/'; renderNav(); route(); }));
   $('#login')?.addEventListener('click', () => api.signIn());
 }
 
@@ -358,7 +394,7 @@ async function route() {
   closeModal();
   renderNav();
   const parts = (location.hash.replace(/^#\/?/, '') || '').split('/');
-  if (!state.me) return pageLanding();
+  if (!state.me) state.me = VISITEUR;
   if (!state.me.in_guild) return pageNotMember();
   window.scrollTo(0, 0);
   switch (parts[0]) {
@@ -3277,7 +3313,7 @@ function duelDialog(p) {
 // Défis qui attendent une action de ma part
 const duelTodo = (d, me) => (d.status === 'pending' && d.opponent_d === me) || d.status === 'accepted' || (d.status === 'claimed' && d.claimed_by_d !== me);
 async function refreshDuelCount() {
-  if (!state.me?.in_guild || !api.myDuels) return;
+  if (!state.me?.in_guild || estVisiteur() || !api.myDuels) return;
   const r = await safe(() => api.myDuels()); if (!r) return;
   const n = (r.duels || []).filter(d => duelTodo(d, r.me)).length;
   if (n !== state.duelCount) { state.duelCount = n; renderNav(); }
@@ -3347,7 +3383,7 @@ const achGoal = (a, st) => a.goal || (a.metric === 'collection' ? st.collection_
 const achReady = (list, done, st) => list.filter(a => !done.has(a.id) && (st[a.metric] || 0) >= achGoal(a, st));
 // Pastille sur l'avatar : nombre de succès prêts à récupérer
 async function refreshAchCount() {
-  if (!state.me?.in_guild || !api.listAchievements) return;
+  if (!state.me?.in_guild || estVisiteur() || !api.listAchievements) return;
   const [list, done, st] = await Promise.all([safe(() => api.listAchievements()), safe(() => api.achievementsDone(state.me.id)), safe(() => api.myStats())]);
   const n = achReady(list || [], new Set((done || []).map(x => x.achievement_id)), st || {}).length;
   if (n !== state.achCount) { state.achCount = n; renderNav(); }
@@ -3803,7 +3839,8 @@ async function pageSettings(tab = 'fond') {
 (async () => {
   if (DEMO) document.body.classList.add('demo');
   const [me] = await Promise.all([safe(() => api.init()), loadTheme()]);
-  state.me = me;
+  state.me = me || VISITEUR;
+  if (me && !me.in_guild && !me.syncError) me.in_guild = true;   // tout compte Discord peut participer
   if (state.me?.in_guild) await Promise.all([loadRoles(), loadColors(), loadBalances()]);
   refreshAchCount();
   // présence : qui est sur le site en ce moment
@@ -3812,7 +3849,7 @@ async function pageSettings(tab = 'fond') {
   window.addEventListener('hashchange', route);
   route();
   // Première visite : cadeau et animation de bienvenue
-  if (state.me?.in_guild && api.welcome) {
+  if (state.me?.in_guild && !estVisiteur() && api.welcome) {
     const w = await safe(() => api.welcome());
     if (w?.new) { await loadBalances(); renderNav(); showWelcome(w); }
   }

@@ -1962,3 +1962,10 @@ img.is-mii { background: radial-gradient(circle at 50% 40%, #ffffff, #dff3ff); o
 
 /* les calques d'image débordent de la boîte (recadrage) : ils ne doivent pas capter les clics */
 .hero-mii .hm-img, .cm-l, .cm-in { pointer-events: none; }
+
+/* Bandeau visiteur (site ouvert à tous) */
+#visiteur-bar { position: sticky; top: 0; z-index: 30; margin: 0 auto 12px; max-width: 1100px; padding: 10px 16px;
+  border-radius: 14px; background: linear-gradient(90deg, #5865f2, #7983f5); color: #fff; font-size: .95rem;
+  text-align: center; cursor: pointer; box-shadow: 0 4px 14px rgba(88,101,242,.35); }
+#visiteur-bar b { text-decoration: underline; }
+#visiteur-bar[hidden] { display: none; }
